@@ -21,6 +21,7 @@ permissions:
 jobs:
   apply:
     name: Terraform apply (infra/prod)
+    if: vars.OBSERVE_CUSTOMER_ID != '' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment: prod-observe-apply
     defaults:

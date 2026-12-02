@@ -16,6 +16,7 @@ permissions:
 jobs:
   plan:
     name: Terraform fmt, init & plan (infra/prod)
+    if: vars.OBSERVE_CUSTOMER_ID != '' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     defaults:
       run:
