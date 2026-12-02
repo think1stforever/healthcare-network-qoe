@@ -1,0 +1,11 @@
+datastream,team,expected_cadence_minutes,max_lag_minutes,min_volume_percent,max_volume_percent
+ControlUp,controlup,50,90,50,200
+MS_Teams,ms_teams,30,90,25,400
+SDWAN/Prometheus,sdwan,1,30,50,200
+SDWAN/SYSLOGS,sdwan,1,30,50,200
+Snowflake_QoE_Publish,sdwan,5,0,0,0
+VELO,sdwan,480,1215,0,0
+Wireless,wireless,5,60,25,200
+Github,github,1,30,25,400
+GitHub Audit Logs,github,5,45,50,200
+Azure,platform,30,0,0,0

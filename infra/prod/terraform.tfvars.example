@@ -1,0 +1,28 @@
+# Example values for local Terraform validation/plan runs.
+# Copy to terraform.tfvars (gitignored) and fill in tenant-specific IDs.
+# Initialize remote state with -backend-config flags or a gitignored backend.hcl:
+#   terraform init -backend-config="resource_group_name=..." \
+#     -backend-config="storage_account_name=..." -backend-config="container_name=..." \
+#     -backend-config="key=observe/prod/terraform.tfstate" -backend-config="subscription_id=..."
+# NEVER commit terraform.tfvars, backend.hcl, or plaintext secrets.
+
+# observe_customer_id = "000000000000"
+# azure_subscription_id = "00000000-0000-0000-0000-000000000000"
+# key_vault_name = "kv-healthops-prod"
+# key_vault_resource_group_name = "rg-healthops-prod-westus2"
+# observe_api_token_secret_name = "platform-terraform-runtime-observe-token"
+
+environment = "prod"
+
+# Non-secret Observe ingest token IDs (id portion only, matching ^ds[0-9A-Za-z]{10,64}$)
+# controlup_prod_token_id = "dsExampleControlup01"
+# ms_teams_prod_token_id  = "dsExampleMsTeams01"
+
+# Tenant-specific Observe dataset/datastream inputs (replace defaults with your tenant IDs)
+# controlup_datastream_id         = "41000022"
+# velocloud_raw_dataset_oid       = "o:::dataset:41000026"
+# sdwan_syslogs_dataset_oid       = "o:::dataset:41000025"
+# sdwan_prometheus_dataset_oid    = "o:::dataset:41000001"
+# qoe_link_thresholds_dataset_oid = "o:::dataset:41000007"
+# qoe_path_thresholds_dataset_oid = "o:::dataset:41000008"
+# wireless_raw_dataset_oid        = "o:::dataset:41000024"

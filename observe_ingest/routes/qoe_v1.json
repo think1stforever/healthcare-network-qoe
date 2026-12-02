@@ -1,0 +1,1143 @@
+{
+  "version": "qoe-v1.0.0",
+  "status": "PROPOSED_LOCAL_CONTRACT_NO_LIVE_APPROVAL",
+  "timezone": "UTC",
+  "window_semantics": "[start_utc,end_utc)",
+  "incident_id": "INC0010001",
+  "incident_window_status": "UNCONFIRMED",
+  "route_classes": [
+    "raw_required",
+    "observe_transformed_required",
+    "reference_snapshot",
+    "optional_validation",
+    "excluded"
+  ],
+  "v1_dataset_ids": [
+    "41000001",
+    "41000016",
+    "41000009",
+    "41000010",
+    "41000008",
+    "41000007",
+    "41000011",
+    "41000012",
+    "41000013",
+    "41000014",
+    "41000015",
+    "41000002",
+    "41000006"
+  ],
+  "routes": [
+    {
+      "dataset_id": "41000001",
+      "canonical_name": "SDWAN/Prometheus Metrics",
+      "purpose": "Required raw telemetry source; retain source payload unchanged.",
+      "source_type": "observe_raw",
+      "route_class": "raw_required",
+      "included_in_v1": true,
+      "owner_role": "SD-WAN telemetry data owner (person to be named before approval)",
+      "cadence": {
+        "basis": "Measure source cadence and freshness in baseline verification; no production SLO is inferred.",
+        "status": "measurement_required"
+      },
+      "time_field": {
+        "field": "timestamp",
+        "semantics": "Source event/poll timestamp; normalize epoch nanoseconds to UTC; preserve source value in raw payload. Observe dataset-search fieldList/validFromField also confirmed this field.",
+        "status": "verified_live_read_only",
+        "candidate_fields": [
+          "timestamp"
+        ],
+        "verification": {
+          "verified_at_utc": "2026-10-05",
+          "endpoint": "/v1/meta/export/query",
+          "row_limit": 1,
+          "start_utc": "2026-09-15T21:15:00Z",
+          "end_utc": "2026-09-15T21:20:00Z",
+          "outcome": "Field present in bounded live export; verification is not route/privacy approval."
+        },
+        "export_format": {
+          "type": "string",
+          "encoding": "unix_epoch_nanoseconds",
+          "digits": 19,
+          "fractional_precision_digits": 9,
+          "timezone": "UTC by epoch definition; no textual timezone suffix",
+          "parser_precision_digits": 6
+        },
+        "metadata_verification": {
+          "tool": "observe-dataset-search",
+          "mode": "Regex",
+          "query": ".*SDWAN/Prometheus Metrics.*",
+          "dataset_id": "41000001",
+          "field_list_contains": "timestamp",
+          "valid_from_field": "timestamp",
+          "verified_at_utc": "2026-10-05"
+        }
+      },
+      "extraction_window": {
+        "timezone": "UTC",
+        "semantics": "[start_utc,end_utc)",
+        "bounds": "caller-supplied and validated; incident window remains UNCONFIRMED"
+      },
+      "lookback": {
+        "duration": null,
+        "status": "pending_measurement_and_owner_approval",
+        "basis": "cadence/freshness evidence plus route-owner decision"
+      },
+      "retention": {
+        "duration_days": null,
+        "status": "pending_route_specific_approval",
+        "basis": "Data owner and privacy/security must approve retention and deletion."
+      },
+      "privacy": {
+        "classification": "UNASSESSED",
+        "approval_status": "PENDING",
+        "permitted_content": "No live export until route-specific PII/PHI review approves fields or payload form.",
+        "logging": "Counts, status, and error class only; never raw payload or credential."
+      },
+      "failure": {
+        "on_api_failure": "Mark run failed, redact diagnostics, and preserve the last successful watermark.",
+        "on_row_cap": "Split the UTC window into half-open subwindows; fail safely if a bounded split limit is reached.",
+        "promotion": "Block snapshot promotion until route-specific reconciliation passes."
+      },
+      "landing_table": "OBSERVE_RAW_LANDING",
+      "projection_table": "QOE_NORMALIZED_METRIC",
+      "definition_version": {
+        "value": null,
+        "status": "unconfirmed"
+      }
+    },
+    {
+      "dataset_id": "41000016",
+      "canonical_name": "SDWAN/Prometheus Metadata",
+      "purpose": "Required raw metadata source; retain source payload unchanged.",
+      "source_type": "observe_raw",
+      "route_class": "raw_required",
+      "included_in_v1": true,
+      "owner_role": "SD-WAN telemetry data owner (person to be named before approval)",
+      "cadence": {
+        "basis": "Measure source cadence and freshness in baseline verification; no production SLO is inferred.",
+        "status": "measurement_required"
+      },
+      "time_field": {
+        "field": "timestamp",
+        "semantics": "Source event/poll timestamp; normalize epoch nanoseconds to UTC; preserve source value in raw payload.",
+        "status": "verified_live_read_only",
+        "candidate_fields": [
+          "timestamp"
+        ],
+        "verification": {
+          "verified_at_utc": "2026-10-05",
+          "endpoint": "/v1/meta/export/query",
+          "row_limit": 1,
+          "start_utc": "2026-09-15T21:15:00Z",
+          "end_utc": "2026-09-15T21:20:00Z",
+          "outcome": "Field present in bounded live export; verification is not route/privacy approval."
+        },
+        "export_format": {
+          "type": "string",
+          "encoding": "unix_epoch_nanoseconds",
+          "digits": 19,
+          "fractional_precision_digits": 9,
+          "timezone": "UTC by epoch definition; no textual timezone suffix",
+          "parser_precision_digits": 6
+        }
+      },
+      "extraction_window": {
+        "timezone": "UTC",
+        "semantics": "[start_utc,end_utc)",
+        "bounds": "caller-supplied and validated; incident window remains UNCONFIRMED"
+      },
+      "lookback": {
+        "duration": null,
+        "status": "pending_measurement_and_owner_approval",
+        "basis": "cadence/freshness evidence plus route-owner decision"
+      },
+      "retention": {
+        "duration_days": null,
+        "status": "pending_route_specific_approval",
+        "basis": "Data owner and privacy/security must approve retention and deletion."
+      },
+      "privacy": {
+        "classification": "UNASSESSED",
+        "approval_status": "PENDING",
+        "permitted_content": "No live export until route-specific PII/PHI review approves fields or payload form.",
+        "logging": "Counts, status, and error class only; never raw payload or credential."
+      },
+      "failure": {
+        "on_api_failure": "Mark run failed, redact diagnostics, and preserve the last successful watermark.",
+        "on_row_cap": "Split the UTC window into half-open subwindows; fail safely if a bounded split limit is reached.",
+        "promotion": "Block snapshot promotion until route-specific reconciliation passes."
+      },
+      "landing_table": "OBSERVE_RAW_LANDING",
+      "projection_table": null,
+      "definition_version": {
+        "value": null,
+        "status": "unconfirmed"
+      }
+    },
+    {
+      "dataset_id": "41000009",
+      "canonical_name": "SDWAN/WIP/QoE_PATH_RAW_METRICS",
+      "purpose": "Observe-derived path metric input for the read-only network benchmark.",
+      "source_type": "observe_transformed",
+      "route_class": "observe_transformed_required",
+      "included_in_v1": true,
+      "owner_role": "QoE Observe dataset owner (person to be named before approval)",
+      "cadence": {
+        "basis": "Measure source cadence and freshness in baseline verification; no production SLO is inferred.",
+        "status": "measurement_required"
+      },
+      "time_field": {
+        "field": "_c_valid_from",
+        "semantics": "Observe interval/resource validity start, not arrival time or snapshot retrieval time; validity end is recorded separately when supplied. Observe dataset-search fieldList/validFromField also confirmed this field.",
+        "status": "verified_live_read_only",
+        "candidate_fields": [
+          "_c_valid_from"
+        ],
+        "verification": {
+          "verified_at_utc": "2026-10-05",
+          "endpoint": "/v1/meta/export/query",
+          "row_limit": 1,
+          "start_utc": "2026-09-15T21:15:00Z",
+          "end_utc": "2026-09-15T21:20:00Z",
+          "outcome": "Field present in bounded live export; verification is not route/privacy approval."
+        },
+        "export_format": {
+          "type": "string",
+          "encoding": "unix_epoch_nanoseconds",
+          "digits": 19,
+          "fractional_precision_digits": 9,
+          "timezone": "UTC by epoch definition; no textual timezone suffix",
+          "parser_precision_digits": 6
+        },
+        "metadata_verification": {
+          "tool": "observe-dataset-search",
+          "mode": "Regex",
+          "query": ".*QoE_PATH_RAW_METRICS.*",
+          "dataset_id": "41000009",
+          "field_list_contains": "_c_valid_from",
+          "valid_from_field": "_c_valid_from",
+          "verified_at_utc": "2026-10-05"
+        }
+      },
+      "extraction_window": {
+        "timezone": "UTC",
+        "semantics": "[start_utc,end_utc)",
+        "bounds": "caller-supplied and validated; incident window remains UNCONFIRMED"
+      },
+      "lookback": {
+        "duration": null,
+        "status": "pending_measurement_and_owner_approval",
+        "basis": "cadence/freshness evidence plus route-owner decision"
+      },
+      "retention": {
+        "duration_days": null,
+        "status": "pending_route_specific_approval",
+        "basis": "Data owner and privacy/security must approve retention and deletion."
+      },
+      "privacy": {
+        "classification": "UNASSESSED",
+        "approval_status": "PENDING",
+        "permitted_content": "No live export until route-specific PII/PHI review approves fields or payload form.",
+        "logging": "Counts, status, and error class only; never raw payload or credential."
+      },
+      "failure": {
+        "on_api_failure": "Mark run failed, redact diagnostics, and preserve the last successful watermark.",
+        "on_row_cap": "Split the UTC window into half-open subwindows; fail safely if a bounded split limit is reached.",
+        "promotion": "Block snapshot promotion until route-specific reconciliation passes.",
+        "reconciliation_reference_dataset_id": "41000001",
+        "observed_raw_row_retention_fraction": 0.57,
+        "reconciliation_basis": "Council finding: retains approximately 57% of raw rows; compare against raw 41000001 and classify source filtering separately from transport loss. This is observed evidence, not an exact acceptance tolerance.",
+        "availability_use": "prohibited",
+        "reconciliation_decision_reference": "qoe-audit/council/DECISION.md B12"
+      },
+      "landing_table": "OBSERVE_RAW_LANDING",
+      "projection_table": "QOE_FEATURE_5M",
+      "definition_version": {
+        "value": null,
+        "status": "unconfirmed"
+      }
+    },
+    {
+      "dataset_id": "41000010",
+      "canonical_name": "SDWAN/WIP/QoE_LINK_RAW_METRICS",
+      "purpose": "Observe-derived link metric input for the read-only network benchmark.",
+      "source_type": "observe_transformed",
+      "route_class": "observe_transformed_required",
+      "included_in_v1": true,
+      "owner_role": "QoE Observe dataset owner (person to be named before approval)",
+      "cadence": {
+        "basis": "Measure source cadence and freshness in baseline verification; no production SLO is inferred.",
+        "status": "measurement_required"
+      },
+      "time_field": {
+        "field": "timestamp",
+        "semantics": "Source event/poll timestamp; normalize epoch nanoseconds to UTC; preserve source value in raw payload. Observe dataset-search fieldList/validFromField also confirmed this field.",
+        "status": "verified_live_read_only",
+        "candidate_fields": [
+          "timestamp"
+        ],
+        "verification": {
+          "verified_at_utc": "2026-10-05",
+          "endpoint": "/v1/meta/export/query",
+          "row_limit": 1,
+          "start_utc": "2026-09-15T21:15:00Z",
+          "end_utc": "2026-09-15T21:20:00Z",
+          "outcome": "Field present in bounded live export; verification is not route/privacy approval."
+        },
+        "export_format": {
+          "type": "string",
+          "encoding": "unix_epoch_nanoseconds",
+          "digits": 19,
+          "fractional_precision_digits": 9,
+          "timezone": "UTC by epoch definition; no textual timezone suffix",
+          "parser_precision_digits": 6
+        },
+        "metadata_verification": {
+          "tool": "observe-dataset-search",
+          "mode": "Regex",
+          "query": ".*QoE_LINK_RAW_METRICS.*",
+          "dataset_id": "41000010",
+          "field_list_contains": "timestamp",
+          "valid_from_field": "timestamp",
+          "verified_at_utc": "2026-10-05"
+        }
+      },
+      "extraction_window": {
+        "timezone": "UTC",
+        "semantics": "[start_utc,end_utc)",
+        "bounds": "caller-supplied and validated; incident window remains UNCONFIRMED"
+      },
+      "lookback": {
+        "duration": null,
+        "status": "pending_measurement_and_owner_approval",
+        "basis": "cadence/freshness evidence plus route-owner decision"
+      },
+      "retention": {
+        "duration_days": null,
+        "status": "pending_route_specific_approval",
+        "basis": "Data owner and privacy/security must approve retention and deletion."
+      },
+      "privacy": {
+        "classification": "UNASSESSED",
+        "approval_status": "PENDING",
+        "permitted_content": "No live export until route-specific PII/PHI review approves fields or payload form.",
+        "logging": "Counts, status, and error class only; never raw payload or credential."
+      },
+      "failure": {
+        "on_api_failure": "Mark run failed, redact diagnostics, and preserve the last successful watermark.",
+        "on_row_cap": "Split the UTC window into half-open subwindows; fail safely if a bounded split limit is reached.",
+        "promotion": "Block snapshot promotion until route-specific reconciliation passes."
+      },
+      "landing_table": "OBSERVE_RAW_LANDING",
+      "projection_table": "QOE_FEATURE_5M",
+      "definition_version": {
+        "value": null,
+        "status": "unconfirmed"
+      }
+    },
+    {
+      "dataset_id": "41000008",
+      "canonical_name": "Existing static path QoE reference table",
+      "purpose": "Snapshot the static path threshold reference with source version/provenance.",
+      "source_type": "reference",
+      "route_class": "reference_snapshot",
+      "included_in_v1": true,
+      "owner_role": "QoE reference-data owner (person to be named before approval)",
+      "cadence": {
+        "basis": "Measure source cadence and freshness in baseline verification; no production SLO is inferred.",
+        "status": "measurement_required"
+      },
+      "time_field": {
+        "field": null,
+        "semantics": "Static reference; snapshot retrieval time is recorded separately.",
+        "status": "not_applicable",
+        "candidate_fields": [],
+        "verification": {
+          "verified_at_utc": "2026-10-05",
+          "endpoint": "/v1/meta/export/query",
+          "row_limit": 1,
+          "outcome": "No event-time field in bounded static-reference sample; retrieval time remains separate. This sample does not establish that all rows lack effective dates."
+        }
+      },
+      "extraction_window": {
+        "timezone": "UTC",
+        "semantics": "[start_utc,end_utc)",
+        "bounds": "caller-supplied and validated; incident window remains UNCONFIRMED"
+      },
+      "lookback": {
+        "duration": null,
+        "status": "pending_measurement_and_owner_approval",
+        "basis": "cadence/freshness evidence plus route-owner decision"
+      },
+      "retention": {
+        "duration_days": null,
+        "status": "pending_route_specific_approval",
+        "basis": "Data owner and privacy/security must approve retention and deletion."
+      },
+      "privacy": {
+        "classification": "UNASSESSED",
+        "approval_status": "PENDING",
+        "permitted_content": "No live export until route-specific PII/PHI review approves fields or payload form.",
+        "logging": "Counts, status, and error class only; never raw payload or credential."
+      },
+      "failure": {
+        "on_api_failure": "Mark run failed, redact diagnostics, and preserve the last successful watermark.",
+        "on_row_cap": "Split the UTC window into half-open subwindows; fail safely if a bounded split limit is reached.",
+        "promotion": "Block snapshot promotion until route-specific reconciliation passes."
+      },
+      "landing_table": "OBSERVE_RAW_LANDING",
+      "projection_table": "QOE_REFERENCE_SNAPSHOT",
+      "definition_version": {
+        "value": null,
+        "status": "unconfirmed"
+      }
+    },
+    {
+      "dataset_id": "41000007",
+      "canonical_name": "Existing static link QoE reference table",
+      "purpose": "Snapshot the static link threshold reference with source version/provenance.",
+      "source_type": "reference",
+      "route_class": "reference_snapshot",
+      "included_in_v1": true,
+      "owner_role": "QoE reference-data owner (person to be named before approval)",
+      "cadence": {
+        "basis": "Measure source cadence and freshness in baseline verification; no production SLO is inferred.",
+        "status": "measurement_required"
+      },
+      "time_field": {
+        "field": null,
+        "semantics": "Static reference; snapshot retrieval time is recorded separately.",
+        "status": "not_applicable",
+        "candidate_fields": [],
+        "verification": {
+          "verified_at_utc": "2026-10-05",
+          "endpoint": "/v1/meta/export/query",
+          "row_limit": 1,
+          "outcome": "No event-time field in bounded static-reference sample; retrieval time remains separate. This sample does not establish that all rows lack effective dates."
+        }
+      },
+      "extraction_window": {
+        "timezone": "UTC",
+        "semantics": "[start_utc,end_utc)",
+        "bounds": "caller-supplied and validated; incident window remains UNCONFIRMED"
+      },
+      "lookback": {
+        "duration": null,
+        "status": "pending_measurement_and_owner_approval",
+        "basis": "cadence/freshness evidence plus route-owner decision"
+      },
+      "retention": {
+        "duration_days": null,
+        "status": "pending_route_specific_approval",
+        "basis": "Data owner and privacy/security must approve retention and deletion."
+      },
+      "privacy": {
+        "classification": "UNASSESSED",
+        "approval_status": "PENDING",
+        "permitted_content": "No live export until route-specific PII/PHI review approves fields or payload form.",
+        "logging": "Counts, status, and error class only; never raw payload or credential."
+      },
+      "failure": {
+        "on_api_failure": "Mark run failed, redact diagnostics, and preserve the last successful watermark.",
+        "on_row_cap": "Split the UTC window into half-open subwindows; fail safely if a bounded split limit is reached.",
+        "promotion": "Block snapshot promotion until route-specific reconciliation passes."
+      },
+      "landing_table": "OBSERVE_RAW_LANDING",
+      "projection_table": "QOE_REFERENCE_SNAPSHOT",
+      "definition_version": {
+        "value": null,
+        "status": "unconfirmed"
+      }
+    },
+    {
+      "dataset_id": "41000011",
+      "canonical_name": "SDWAN/WIP/QoE_PATH_SCORE",
+      "purpose": "Read-only snapshot of the current Observe path score output.",
+      "source_type": "observe_transformed",
+      "route_class": "observe_transformed_required",
+      "included_in_v1": true,
+      "owner_role": "QoE Observe scoring owner (person to be named before approval)",
+      "cadence": {
+        "basis": "Measure source cadence and freshness in baseline verification; no production SLO is inferred.",
+        "status": "measurement_required"
+      },
+      "time_field": {
+        "field": "timestamp",
+        "semantics": "Source event/poll timestamp; normalize epoch nanoseconds to UTC; preserve source value in raw payload.",
+        "status": "verified_live_read_only",
+        "candidate_fields": [
+          "timestamp"
+        ],
+        "verification": {
+          "verified_at_utc": "2026-10-05",
+          "endpoint": "/v1/meta/export/query",
+          "row_limit": 1,
+          "start_utc": "2026-09-15T21:15:00Z",
+          "end_utc": "2026-09-15T21:20:00Z",
+          "outcome": "Field present in bounded live export; verification is not route/privacy approval."
+        },
+        "export_format": {
+          "type": "string",
+          "encoding": "unix_epoch_nanoseconds",
+          "digits": 19,
+          "fractional_precision_digits": 9,
+          "timezone": "UTC by epoch definition; no textual timezone suffix",
+          "parser_precision_digits": 6
+        }
+      },
+      "extraction_window": {
+        "timezone": "UTC",
+        "semantics": "[start_utc,end_utc)",
+        "bounds": "caller-supplied and validated; incident window remains UNCONFIRMED"
+      },
+      "lookback": {
+        "duration": null,
+        "status": "pending_measurement_and_owner_approval",
+        "basis": "cadence/freshness evidence plus route-owner decision"
+      },
+      "retention": {
+        "duration_days": null,
+        "status": "pending_route_specific_approval",
+        "basis": "Data owner and privacy/security must approve retention and deletion."
+      },
+      "privacy": {
+        "classification": "UNASSESSED",
+        "approval_status": "PENDING",
+        "permitted_content": "No live export until route-specific PII/PHI review approves fields or payload form.",
+        "logging": "Counts, status, and error class only; never raw payload or credential."
+      },
+      "failure": {
+        "on_api_failure": "Mark run failed, redact diagnostics, and preserve the last successful watermark.",
+        "on_row_cap": "Split the UTC window into half-open subwindows; fail safely if a bounded split limit is reached.",
+        "promotion": "Block snapshot promotion until route-specific reconciliation passes."
+      },
+      "landing_table": "OBSERVE_RAW_LANDING",
+      "projection_table": "QOE_COMPONENT_SCORE",
+      "definition_version": {
+        "value": null,
+        "status": "unconfirmed"
+      }
+    },
+    {
+      "dataset_id": "41000012",
+      "canonical_name": "SDWAN/WIP/QoE_LINK_SCORE",
+      "purpose": "Read-only snapshot of the current Observe link score output.",
+      "source_type": "observe_transformed",
+      "route_class": "observe_transformed_required",
+      "included_in_v1": true,
+      "owner_role": "QoE Observe scoring owner (person to be named before approval)",
+      "cadence": {
+        "basis": "Measure source cadence and freshness in baseline verification; no production SLO is inferred.",
+        "status": "measurement_required"
+      },
+      "time_field": {
+        "field": "timestamp",
+        "semantics": "Source event/poll timestamp; normalize epoch nanoseconds to UTC; preserve source value in raw payload.",
+        "status": "verified_live_read_only",
+        "candidate_fields": [
+          "timestamp"
+        ],
+        "verification": {
+          "verified_at_utc": "2026-10-05",
+          "endpoint": "/v1/meta/export/query",
+          "row_limit": 1,
+          "start_utc": "2026-09-15T21:15:00Z",
+          "end_utc": "2026-09-15T21:20:00Z",
+          "outcome": "Field present in bounded live export; verification is not route/privacy approval."
+        },
+        "export_format": {
+          "type": "string",
+          "encoding": "unix_epoch_nanoseconds",
+          "digits": 19,
+          "fractional_precision_digits": 9,
+          "timezone": "UTC by epoch definition; no textual timezone suffix",
+          "parser_precision_digits": 6
+        }
+      },
+      "extraction_window": {
+        "timezone": "UTC",
+        "semantics": "[start_utc,end_utc)",
+        "bounds": "caller-supplied and validated; incident window remains UNCONFIRMED"
+      },
+      "lookback": {
+        "duration": null,
+        "status": "pending_measurement_and_owner_approval",
+        "basis": "cadence/freshness evidence plus route-owner decision"
+      },
+      "retention": {
+        "duration_days": null,
+        "status": "pending_route_specific_approval",
+        "basis": "Data owner and privacy/security must approve retention and deletion."
+      },
+      "privacy": {
+        "classification": "UNASSESSED",
+        "approval_status": "PENDING",
+        "permitted_content": "No live export until route-specific PII/PHI review approves fields or payload form.",
+        "logging": "Counts, status, and error class only; never raw payload or credential."
+      },
+      "failure": {
+        "on_api_failure": "Mark run failed, redact diagnostics, and preserve the last successful watermark.",
+        "on_row_cap": "Split the UTC window into half-open subwindows; fail safely if a bounded split limit is reached.",
+        "promotion": "Block snapshot promotion until route-specific reconciliation passes."
+      },
+      "landing_table": "OBSERVE_RAW_LANDING",
+      "projection_table": "QOE_COMPONENT_SCORE",
+      "definition_version": {
+        "value": null,
+        "status": "unconfirmed"
+      }
+    },
+    {
+      "dataset_id": "41000013",
+      "canonical_name": "SDWAN/WIP/QoE Thresholds",
+      "purpose": "Versioned read-only snapshot of the threshold reference.",
+      "source_type": "reference",
+      "route_class": "reference_snapshot",
+      "included_in_v1": true,
+      "owner_role": "QoE reference-data owner (person to be named before approval)",
+      "cadence": {
+        "basis": "Measure source cadence and freshness in baseline verification; no production SLO is inferred.",
+        "status": "measurement_required"
+      },
+      "time_field": {
+        "field": "_c_valid_from",
+        "semantics": "Observe interval/resource validity start, not arrival time or snapshot retrieval time; validity end is recorded separately when supplied.",
+        "status": "verified_live_read_only",
+        "candidate_fields": [
+          "_c_valid_from"
+        ],
+        "verification": {
+          "verified_at_utc": "2026-10-05",
+          "endpoint": "/v1/meta/export/query",
+          "row_limit": 1,
+          "start_utc": "2026-09-15T21:15:00Z",
+          "end_utc": "2026-09-15T21:20:00Z",
+          "outcome": "Field present in bounded live export; verification is not route/privacy approval."
+        },
+        "export_format": {
+          "type": "string",
+          "encoding": "unix_epoch_nanoseconds",
+          "digits": 19,
+          "fractional_precision_digits": 9,
+          "timezone": "UTC by epoch definition; no textual timezone suffix",
+          "parser_precision_digits": 6
+        }
+      },
+      "extraction_window": {
+        "timezone": "UTC",
+        "semantics": "[start_utc,end_utc)",
+        "bounds": "caller-supplied and validated; incident window remains UNCONFIRMED"
+      },
+      "lookback": {
+        "duration": null,
+        "status": "pending_measurement_and_owner_approval",
+        "basis": "cadence/freshness evidence plus route-owner decision"
+      },
+      "retention": {
+        "duration_days": null,
+        "status": "pending_route_specific_approval",
+        "basis": "Data owner and privacy/security must approve retention and deletion."
+      },
+      "privacy": {
+        "classification": "UNASSESSED",
+        "approval_status": "PENDING",
+        "permitted_content": "No live export until route-specific PII/PHI review approves fields or payload form.",
+        "logging": "Counts, status, and error class only; never raw payload or credential."
+      },
+      "failure": {
+        "on_api_failure": "Mark run failed, redact diagnostics, and preserve the last successful watermark.",
+        "on_row_cap": "Split the UTC window into half-open subwindows; fail safely if a bounded split limit is reached.",
+        "promotion": "Block snapshot promotion until route-specific reconciliation passes."
+      },
+      "landing_table": "OBSERVE_RAW_LANDING",
+      "projection_table": "QOE_REFERENCE_SNAPSHOT",
+      "definition_version": {
+        "value": null,
+        "status": "unconfirmed"
+      }
+    },
+    {
+      "dataset_id": "41000014",
+      "canonical_name": "SDWAN/WIP/QoE Path Metric Score with Dynamic Thresholds",
+      "purpose": "Read-only snapshot of current dynamic-threshold path scoring output.",
+      "source_type": "observe_transformed",
+      "route_class": "observe_transformed_required",
+      "included_in_v1": true,
+      "owner_role": "QoE Observe scoring owner (person to be named before approval)",
+      "cadence": {
+        "basis": "Measure source cadence and freshness in baseline verification; no production SLO is inferred.",
+        "status": "measurement_required"
+      },
+      "time_field": {
+        "field": "timestamp",
+        "semantics": "Source event/poll timestamp; normalize epoch nanoseconds to UTC; preserve source value in raw payload.",
+        "status": "verified_live_read_only",
+        "candidate_fields": [
+          "timestamp"
+        ],
+        "verification": {
+          "verified_at_utc": "2026-10-05",
+          "endpoint": "/v1/meta/export/query",
+          "row_limit": 1,
+          "start_utc": "2026-09-15T21:15:00Z",
+          "end_utc": "2026-09-15T21:20:00Z",
+          "outcome": "Field present in bounded live export; verification is not route/privacy approval."
+        },
+        "export_format": {
+          "type": "string",
+          "encoding": "unix_epoch_nanoseconds",
+          "digits": 19,
+          "fractional_precision_digits": 9,
+          "timezone": "UTC by epoch definition; no textual timezone suffix",
+          "parser_precision_digits": 6
+        }
+      },
+      "extraction_window": {
+        "timezone": "UTC",
+        "semantics": "[start_utc,end_utc)",
+        "bounds": "caller-supplied and validated; incident window remains UNCONFIRMED"
+      },
+      "lookback": {
+        "duration": null,
+        "status": "pending_measurement_and_owner_approval",
+        "basis": "cadence/freshness evidence plus route-owner decision"
+      },
+      "retention": {
+        "duration_days": null,
+        "status": "pending_route_specific_approval",
+        "basis": "Data owner and privacy/security must approve retention and deletion."
+      },
+      "privacy": {
+        "classification": "UNASSESSED",
+        "approval_status": "PENDING",
+        "permitted_content": "No live export until route-specific PII/PHI review approves fields or payload form.",
+        "logging": "Counts, status, and error class only; never raw payload or credential."
+      },
+      "failure": {
+        "on_api_failure": "Mark run failed, redact diagnostics, and preserve the last successful watermark.",
+        "on_row_cap": "Split the UTC window into half-open subwindows; fail safely if a bounded split limit is reached.",
+        "promotion": "Block snapshot promotion until route-specific reconciliation passes."
+      },
+      "landing_table": "OBSERVE_RAW_LANDING",
+      "projection_table": "QOE_COMPONENT_SCORE",
+      "definition_version": {
+        "value": null,
+        "status": "unconfirmed"
+      }
+    },
+    {
+      "dataset_id": "41000015",
+      "canonical_name": "SDWAN/WIP/QoE Path Score by Traffic Type",
+      "purpose": "Read-only snapshot of current path score by traffic type.",
+      "source_type": "observe_transformed",
+      "route_class": "observe_transformed_required",
+      "included_in_v1": true,
+      "owner_role": "QoE Observe scoring owner (person to be named before approval)",
+      "cadence": {
+        "basis": "Measure source cadence and freshness in baseline verification; no production SLO is inferred.",
+        "status": "measurement_required"
+      },
+      "time_field": {
+        "field": "timestamp",
+        "semantics": "Source event/poll timestamp; normalize epoch nanoseconds to UTC; preserve source value in raw payload.",
+        "status": "verified_live_read_only",
+        "candidate_fields": [
+          "timestamp"
+        ],
+        "verification": {
+          "verified_at_utc": "2026-10-05",
+          "endpoint": "/v1/meta/export/query",
+          "row_limit": 1,
+          "start_utc": "2026-09-15T21:15:00Z",
+          "end_utc": "2026-09-15T21:20:00Z",
+          "outcome": "Field present in bounded live export; verification is not route/privacy approval."
+        },
+        "export_format": {
+          "type": "string",
+          "encoding": "unix_epoch_nanoseconds",
+          "digits": 19,
+          "fractional_precision_digits": 9,
+          "timezone": "UTC by epoch definition; no textual timezone suffix",
+          "parser_precision_digits": 6
+        }
+      },
+      "extraction_window": {
+        "timezone": "UTC",
+        "semantics": "[start_utc,end_utc)",
+        "bounds": "caller-supplied and validated; incident window remains UNCONFIRMED"
+      },
+      "lookback": {
+        "duration": null,
+        "status": "pending_measurement_and_owner_approval",
+        "basis": "cadence/freshness evidence plus route-owner decision"
+      },
+      "retention": {
+        "duration_days": null,
+        "status": "pending_route_specific_approval",
+        "basis": "Data owner and privacy/security must approve retention and deletion."
+      },
+      "privacy": {
+        "classification": "UNASSESSED",
+        "approval_status": "PENDING",
+        "permitted_content": "No live export until route-specific PII/PHI review approves fields or payload form.",
+        "logging": "Counts, status, and error class only; never raw payload or credential."
+      },
+      "failure": {
+        "on_api_failure": "Mark run failed, redact diagnostics, and preserve the last successful watermark.",
+        "on_row_cap": "Split the UTC window into half-open subwindows; fail safely if a bounded split limit is reached.",
+        "promotion": "Block snapshot promotion until route-specific reconciliation passes."
+      },
+      "landing_table": "OBSERVE_RAW_LANDING",
+      "projection_table": "QOE_COMPONENT_SCORE",
+      "definition_version": {
+        "value": null,
+        "status": "unconfirmed"
+      }
+    },
+    {
+      "dataset_id": "41000002",
+      "canonical_name": "SDWAN/Edge Devices",
+      "purpose": "Point-in-time edge/entity context; do not infer membership or identifiers.",
+      "source_type": "reference",
+      "route_class": "reference_snapshot",
+      "included_in_v1": true,
+      "owner_role": "SD-WAN entity/reference owner (person to be named before approval)",
+      "cadence": {
+        "basis": "Measure source cadence and freshness in baseline verification; no production SLO is inferred.",
+        "status": "measurement_required"
+      },
+      "time_field": {
+        "field": "Valid From",
+        "semantics": "Observe interval/resource validity start, not arrival time or snapshot retrieval time; validity end is recorded separately when supplied. Observe dataset-search fieldList/validFromField also confirmed this field.",
+        "status": "verified_live_read_only",
+        "candidate_fields": [
+          "Valid From"
+        ],
+        "verification": {
+          "verified_at_utc": "2026-10-05",
+          "endpoint": "/v1/meta/export/query",
+          "row_limit": 1,
+          "start_utc": "2026-09-15T21:15:00Z",
+          "end_utc": "2026-09-15T21:20:00Z",
+          "outcome": "Field present in bounded live export; verification is not route/privacy approval."
+        },
+        "export_format": {
+          "type": "string",
+          "encoding": "unix_epoch_nanoseconds",
+          "digits": 19,
+          "fractional_precision_digits": 9,
+          "timezone": "UTC by epoch definition; no textual timezone suffix",
+          "parser_precision_digits": 6
+        },
+        "metadata_verification": {
+          "tool": "observe-dataset-search",
+          "mode": "Regex",
+          "query": ".*SDWAN/Edge Devices.*",
+          "dataset_id": "41000002",
+          "field_list_contains": "Valid From",
+          "valid_from_field": "Valid From",
+          "verified_at_utc": "2026-10-05"
+        }
+      },
+      "extraction_window": {
+        "timezone": "UTC",
+        "semantics": "[start_utc,end_utc)",
+        "bounds": "caller-supplied and validated; incident window remains UNCONFIRMED"
+      },
+      "lookback": {
+        "duration": null,
+        "status": "pending_measurement_and_owner_approval",
+        "basis": "cadence/freshness evidence plus route-owner decision"
+      },
+      "retention": {
+        "duration_days": null,
+        "status": "pending_route_specific_approval",
+        "basis": "Data owner and privacy/security must approve retention and deletion."
+      },
+      "privacy": {
+        "classification": "UNASSESSED",
+        "approval_status": "PENDING",
+        "permitted_content": "No live export until route-specific PII/PHI review approves fields or payload form.",
+        "logging": "Counts, status, and error class only; never raw payload or credential."
+      },
+      "failure": {
+        "on_api_failure": "Mark run failed, redact diagnostics, and preserve the last successful watermark.",
+        "on_row_cap": "Split the UTC window into half-open subwindows; fail safely if a bounded split limit is reached.",
+        "promotion": "Block snapshot promotion until route-specific reconciliation passes."
+      },
+      "landing_table": "OBSERVE_RAW_LANDING",
+      "projection_table": "QOE_ENTITY_SNAPSHOT",
+      "definition_version": {
+        "value": null,
+        "status": "unconfirmed"
+      }
+    },
+    {
+      "dataset_id": "41000006",
+      "canonical_name": "SDWAN/Sites",
+      "purpose": "Point-in-time site context; only reference-backed mappings may be used.",
+      "source_type": "reference",
+      "route_class": "reference_snapshot",
+      "included_in_v1": true,
+      "owner_role": "SD-WAN entity/reference owner (person to be named before approval)",
+      "cadence": {
+        "basis": "Measure source cadence and freshness in baseline verification; no production SLO is inferred.",
+        "status": "measurement_required"
+      },
+      "time_field": {
+        "field": "Valid From",
+        "semantics": "Observe interval/resource validity start, not arrival time or snapshot retrieval time; validity end is recorded separately when supplied.",
+        "status": "verified_live_read_only",
+        "candidate_fields": [
+          "Valid From"
+        ],
+        "verification": {
+          "verified_at_utc": "2026-10-05",
+          "endpoint": "/v1/meta/export/query",
+          "row_limit": 1,
+          "start_utc": "2026-10-05T00:00:00Z",
+          "end_utc": "2026-10-05T00:05:00Z",
+          "outcome": "Field present in bounded live export; verification is not route/privacy approval."
+        },
+        "export_format": {
+          "type": "string",
+          "encoding": "unix_epoch_nanoseconds",
+          "digits": 19,
+          "fractional_precision_digits": 9,
+          "timezone": "UTC by epoch definition; no textual timezone suffix",
+          "parser_precision_digits": 6
+        }
+      },
+      "extraction_window": {
+        "timezone": "UTC",
+        "semantics": "[start_utc,end_utc)",
+        "bounds": "caller-supplied and validated; incident window remains UNCONFIRMED"
+      },
+      "lookback": {
+        "duration": null,
+        "status": "pending_measurement_and_owner_approval",
+        "basis": "cadence/freshness evidence plus route-owner decision"
+      },
+      "retention": {
+        "duration_days": null,
+        "status": "pending_route_specific_approval",
+        "basis": "Data owner and privacy/security must approve retention and deletion."
+      },
+      "privacy": {
+        "classification": "UNASSESSED",
+        "approval_status": "PENDING",
+        "permitted_content": "No live export until route-specific PII/PHI review approves fields or payload form.",
+        "logging": "Counts, status, and error class only; never raw payload or credential."
+      },
+      "failure": {
+        "on_api_failure": "Mark run failed, redact diagnostics, and preserve the last successful watermark.",
+        "on_row_cap": "Split the UTC window into half-open subwindows; fail safely if a bounded split limit is reached.",
+        "promotion": "Block snapshot promotion until route-specific reconciliation passes."
+      },
+      "landing_table": "OBSERVE_RAW_LANDING",
+      "projection_table": "QOE_ENTITY_SNAPSHOT",
+      "definition_version": {
+        "value": null,
+        "status": "unconfirmed"
+      }
+    },
+    {
+      "dataset_id": "41000003",
+      "canonical_name": "Wireless/site_health_5m_curated",
+      "purpose": "In-scope measured Wireless component for the acute proof per contract v3.1; optional for Snowflake v1 because the 13-ID network transfer has no approved Wireless target, privacy, or retention route yet.",
+      "source_type": "observe_transformed",
+      "route_class": "optional_validation",
+      "included_in_v1": false,
+      "owner_role": "Wireless data owner (person to be named before approval)",
+      "cadence": {
+        "basis": "The curated source is named site_health_5m; measured source cadence and retention remain subject to owner review.",
+        "status": "measurement_required"
+      },
+      "time_field": {
+        "field": "poll_time",
+        "semantics": "Source event/poll timestamp; normalize epoch nanoseconds to UTC; preserve source value in raw payload. Observe dataset-search fieldList/validFromField also confirmed this field.",
+        "status": "verified_live_read_only",
+        "candidate_fields": [
+          "poll_time"
+        ],
+        "verification": {
+          "verified_at_utc": "2026-10-05",
+          "endpoint": "/v1/meta/export/query",
+          "row_limit": 1,
+          "start_utc": "2026-09-15T21:15:00Z",
+          "end_utc": "2026-09-15T21:20:00Z",
+          "outcome": "Field present in bounded live export; verification is not route/privacy approval."
+        },
+        "export_format": {
+          "type": "string",
+          "encoding": "unix_epoch_nanoseconds",
+          "digits": 19,
+          "fractional_precision_digits": 9,
+          "timezone": "UTC by epoch definition; no textual timezone suffix",
+          "parser_precision_digits": 6
+        },
+        "site_key": "site_code",
+        "metadata_verification": {
+          "tool": "observe-dataset-search",
+          "mode": "Regex",
+          "query": ".*site_health_5m_curated.*",
+          "dataset_id": "41000003",
+          "field_list_contains": "poll_time",
+          "valid_from_field": "poll_time",
+          "verified_at_utc": "2026-10-05"
+        },
+        "site_key_verification": {
+          "tool": "observe-dataset-search",
+          "mode": "Regex",
+          "query": ".*site_health_5m_curated.*",
+          "dataset_id": "41000003",
+          "field_list_contains": "site_code",
+          "verified_at_utc": "2026-10-05"
+        }
+      },
+      "extraction_window": {
+        "timezone": "UTC",
+        "semantics": "[start_utc,end_utc)",
+        "bounds": "caller-supplied and validated; incident window remains UNCONFIRMED"
+      },
+      "lookback": {
+        "duration": null,
+        "status": "pending_measurement_and_owner_approval",
+        "basis": "cadence/freshness evidence plus route-owner decision"
+      },
+      "retention": {
+        "duration_days": null,
+        "status": "pending_route_specific_approval",
+        "basis": "Data owner and privacy/security must approve retention and deletion."
+      },
+      "privacy": {
+        "classification": "UNASSESSED",
+        "approval_status": "PENDING",
+        "permitted_content": "No live export until route-specific PII/PHI review approves fields or payload form.",
+        "logging": "Counts, status, and error class only; never raw payload or credential."
+      },
+      "failure": {
+        "on_api_failure": "Mark run failed, redact diagnostics, and preserve the last successful watermark.",
+        "on_row_cap": "Split the UTC window into half-open subwindows; fail safely if a bounded split limit is reached.",
+        "promotion": "Block snapshot promotion until route-specific reconciliation passes."
+      },
+      "landing_table": "OBSERVE_RAW_LANDING",
+      "projection_table": "QOE_FEATURE_5M",
+      "definition_version": {
+        "value": null,
+        "status": "unconfirmed"
+      }
+    },
+    {
+      "dataset_id": "41000017",
+      "canonical_name": "BranchPath Latency Deviations (unresolved catalog candidate)",
+      "purpose": "Excluded until the source owner and route purpose are approved.",
+      "source_type": "unresolved_candidate",
+      "route_class": "excluded",
+      "included_in_v1": false,
+      "owner_role": "QoE/SD-WAN data owner (person and source contract unconfirmed)",
+      "cadence": {
+        "basis": "Measure source cadence and freshness in baseline verification; no production SLO is inferred.",
+        "status": "measurement_required"
+      },
+      "time_field": {
+        "field": "_c_valid_from",
+        "semantics": "Observe interval/resource validity start, not arrival time or snapshot retrieval time; validity end is recorded separately when supplied.",
+        "status": "verified_live_read_only",
+        "candidate_fields": [
+          "_c_valid_from"
+        ],
+        "verification": {
+          "verified_at_utc": "2026-10-05",
+          "endpoint": "/v1/meta/export/query",
+          "row_limit": 1,
+          "start_utc": "2026-09-15T21:15:00Z",
+          "end_utc": "2026-09-15T21:20:00Z",
+          "outcome": "Field present in bounded live export; verification is not route/privacy approval."
+        },
+        "export_format": {
+          "type": "string",
+          "encoding": "unix_epoch_nanoseconds",
+          "digits": 19,
+          "fractional_precision_digits": 9,
+          "timezone": "UTC by epoch definition; no textual timezone suffix",
+          "parser_precision_digits": 6
+        }
+      },
+      "extraction_window": {
+        "timezone": "UTC",
+        "semantics": "[start_utc,end_utc)",
+        "bounds": "caller-supplied and validated; incident window remains UNCONFIRMED"
+      },
+      "lookback": {
+        "duration": null,
+        "status": "pending_measurement_and_owner_approval",
+        "basis": "cadence/freshness evidence plus route-owner decision"
+      },
+      "retention": {
+        "duration_days": null,
+        "status": "pending_route_specific_approval",
+        "basis": "Data owner and privacy/security must approve retention and deletion."
+      },
+      "privacy": {
+        "classification": "UNASSESSED",
+        "approval_status": "PENDING",
+        "permitted_content": "No live export until route-specific PII/PHI review approves fields or payload form.",
+        "logging": "Counts, status, and error class only; never raw payload or credential."
+      },
+      "failure": {
+        "on_api_failure": "Mark run failed, redact diagnostics, and preserve the last successful watermark.",
+        "on_row_cap": "Split the UTC window into half-open subwindows; fail safely if a bounded split limit is reached.",
+        "promotion": "Block snapshot promotion until route-specific reconciliation passes."
+      },
+      "landing_table": "OBSERVE_RAW_LANDING",
+      "projection_table": null,
+      "definition_version": {
+        "value": null,
+        "status": "unconfirmed"
+      }
+    }
+  ],
+  "target_map": {
+    "raw_payloads": "OBSERVE_RAW_LANDING",
+    "run_watermark_errors": "OBSERVE_INGEST_RUN",
+    "typed_normalized_metrics": "QOE_NORMALIZED_METRIC",
+    "observe_five_minute_features": "QOE_FEATURE_5M",
+    "entity_and_site_context": "QOE_ENTITY_SNAPSHOT",
+    "component_and_traffic_class_scores": "QOE_COMPONENT_SCORE",
+    "versioned_reference_rows": "QOE_REFERENCE_SNAPSHOT",
+    "event_time_replay_control_planned": "QOE_REPLAY_RUN",
+    "event_time_replay_snapshots_planned": "QOE_REPLAY_SNAPSHOT"
+  },
+  "scoring_authority": {
+    "live_v1_authority": "Observe",
+    "snowflake_role": "history, reconciliation, and analysis only; do not recompute or replace live scores",
+    "promotion_gate": "Successful route reconciliation plus owner approval"
+  },
+  "health_check": {
+    "read_only": true,
+    "v1_dataset_ids_only": true,
+    "maximum_window_minutes": 5,
+    "maximum_rows_per_dataset": 1000,
+    "status": "Notebook registration, bound-secret run, and live landing are pending the ci-live-run job."
+  },
+  "reconciliation_contract": {
+    "sdwan_heartbeat": {
+      "dataset_id": "41000001",
+      "grain": "edge",
+      "success_condition": "any_non_null_path_or_link_metric_per_edge",
+      "failed_poll_placeholder_counts_as_success": false,
+      "decision_reference": "qoe-audit/council/DECISION.md B2",
+      "derived_replacement_gate": {
+        "dataset_ids": [
+          "41000009",
+          "41000010"
+        ],
+        "minimum_raw_parity": 0.995,
+        "minimum_window_days": 7,
+        "includes_first_failed_poll_case": true
+      }
+    }
+  }
+}

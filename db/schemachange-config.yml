@@ -1,0 +1,9 @@
+root-folder: migrations
+modules-folder: null
+snowflake-account: "orgname-accountname"
+change-history-table: "HEALTH_OPS_DB.STG_OBSERVE.SCHEMACHANGE_HISTORY"
+create-change-history-table: true
+autocommit: true
+verbose: false
+dry-run: false
+query-tag: "schemachange-observe-ingest"

@@ -1,0 +1,17 @@
+USE SCHEMA {{ database }}.{{ schema }};
+
+CREATE TABLE IF NOT EXISTS OBSERVE_INGEST_ALERT (
+    ALERT_KEY              VARCHAR(64)    NOT NULL PRIMARY KEY,
+    RUN_ID                 VARCHAR(64)    NOT NULL,
+    SOURCE_DATASET_ID      VARCHAR(32)    NOT NULL,
+    ROUTE_ID               VARCHAR(128),
+    MANIFEST_VERSION       VARCHAR(32)    NOT NULL,
+    ALERT_TYPE             VARCHAR(16)    NOT NULL,
+    STARTED_AT             TIMESTAMP_NTZ  NOT NULL,
+    ENDED_AT               TIMESTAMP_NTZ,
+    DURATION_S             NUMBER(20,9)   NOT NULL,
+    THRESHOLD_S            NUMBER(20,9)   NOT NULL,
+    DETECTED_AT            TIMESTAMP_NTZ  NOT NULL,
+    DETECTED_BY_RUN_ID     VARCHAR(64),
+    NOTIFIED               BOOLEAN        NOT NULL DEFAULT FALSE
+);

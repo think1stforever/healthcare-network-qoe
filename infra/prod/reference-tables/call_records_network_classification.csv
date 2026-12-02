@@ -1,0 +1,27 @@
+prefix,network_type
+192.168.,Home – Direct
+203.0.113.32.,Enterprise – Data Center
+203.0.113.33.,Enterprise – Data Center
+203.0.113.34.,Enterprise – Data Center
+203.0.113.128.,Enterprise – Data Center
+198.51.100.,Enterprise – Data Center
+203.0.113.,Enterprise – Data Center
+10.,Enterprise – VPN
+172.16.,Enterprise – VPN
+172.17.,Enterprise – VPN
+172.18.,Enterprise – VPN
+172.19.,Enterprise – VPN
+172.20.,Enterprise – VPN
+172.21.,Enterprise – VPN
+172.22.,Enterprise – VPN
+172.23.,Enterprise – VPN
+172.24.,Enterprise – VPN
+172.25.,Enterprise – VPN
+172.26.,Enterprise – VPN
+172.27.,Enterprise – VPN
+172.28.,Enterprise – VPN
+172.29.,Enterprise – VPN
+172.30.,Enterprise – VPN
+172.31.,Enterprise – VPN
+52.,Microsoft Relay
+2603:,Microsoft Relay

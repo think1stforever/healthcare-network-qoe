@@ -1,0 +1,74 @@
+filter DATASTREAM_TOKEN_ID = ${token_id_literal}
+
+make_col environment:string(EXTRA.environment), route:string(EXTRA.route)
+filter environment = "dev" and route = "path_score"
+
+make_col
+  schema_version:int64(EXTRA.schema_version),
+  origin:string(EXTRA.origin),
+  tick_end_utc:parse_isotime(string(EXTRA.tick_end_utc)),
+  logical_key_json:string(EXTRA.logical_key),
+  context_incident_id:string(EXTRA.context.incident_id),
+  context_definition_version:string(EXTRA.context.definition_version),
+  context_parameter_version:string(EXTRA.context.parameter_version),
+  context_input_context_hash:string(EXTRA.context.input_context_hash),
+  edge_id:string(EXTRA.values.edge_id),
+  path_score:float64(EXTRA.values.path_score),
+  voice_score:float64(EXTRA.values.voice_score),
+  video_score:float64(EXTRA.values.video_score),
+  transactional_score:float64(EXTRA.values.transactional_score),
+  score_coverage:string(EXTRA.values.score_coverage),
+  direction_coverage:string(EXTRA.values.direction_coverage),
+  confidence:float64(EXTRA.values.confidence),
+  worst_metric:string(EXTRA.values.worst_metric),
+  worst_direction:string(EXTRA.values.worst_direction),
+  reason_code:string(EXTRA.values.reason_code),
+  legacy_score_value:float64(EXTRA.values.legacy_score_value),
+  legacy_score_status:string(EXTRA.values.legacy_score_status),
+  parameter_status:string(EXTRA.values.parameter_status),
+  b9_edge_avg_rx_latency_ms:float64(EXTRA.values.b9_edge_avg_rx_latency_ms),
+  b9_baseline_median_ms:float64(EXTRA.values.b9_baseline_median_ms),
+  b9_latency_ratio:float64(EXTRA.values.b9_latency_ratio),
+  b9_consecutive_ticks:int64(EXTRA.values.b9_consecutive_ticks),
+  b9_status:string(EXTRA.values.b9_status),
+  b9_triggered:bool(EXTRA.values.b9_triggered),
+  event_id:string(EXTRA.event_id),
+  payload_hash:string(EXTRA.payload_hash)
+
+make_event tick_end_utc
+set_timestamp options(max_time_diff:1h), tick_end_utc
+dedup event_id, payload_hash
+
+pick_col
+  tick_end_utc,
+  schema_version,
+  origin,
+  environment,
+  route,
+  logical_key_json,
+  context_incident_id,
+  context_definition_version,
+  context_parameter_version,
+  context_input_context_hash,
+  edge_id,
+  path_score,
+  voice_score,
+  video_score,
+  transactional_score,
+  score_coverage,
+  direction_coverage,
+  confidence,
+  worst_metric,
+  worst_direction,
+  reason_code,
+  legacy_score_value,
+  legacy_score_status,
+  parameter_status,
+  b9_edge_avg_rx_latency_ms,
+  b9_baseline_median_ms,
+  b9_latency_ratio,
+  b9_consecutive_ticks,
+  b9_status,
+  b9_triggered,
+  event_id,
+  payload_hash

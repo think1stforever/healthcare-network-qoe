@@ -1,0 +1,2 @@
+datastream,team,expected_cadence_minutes,max_lag_minutes,min_volume_percent,max_volume_percent
+MS_Teams,ms_teams,30,-5,25,400

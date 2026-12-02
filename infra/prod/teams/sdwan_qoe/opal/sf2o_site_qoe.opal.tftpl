@@ -1,0 +1,70 @@
+filter DATASTREAM_TOKEN_ID = ${token_id_literal}
+
+make_col environment:string(EXTRA.environment), route:string(EXTRA.route)
+filter environment = "dev" and route = "site_qoe"
+
+make_col
+  schema_version:int64(EXTRA.schema_version),
+  origin:string(EXTRA.origin),
+  tick_end_utc:parse_isotime(string(EXTRA.tick_end_utc)),
+  logical_key_json:string(EXTRA.logical_key),
+  context_incident_id:string(EXTRA.context.incident_id),
+  context_definition_version:string(EXTRA.context.definition_version),
+  context_parameter_version:string(EXTRA.context.parameter_version),
+  context_input_context_hash:string(EXTRA.context.input_context_hash),
+  site_score:float64(EXTRA.values.site_score),
+  site_state:string(EXTRA.values.site_state),
+  confidence:float64(EXTRA.values.confidence),
+  measured_component_count:int64(EXTRA.values.measured_component_count),
+  expected_component_count:int64(EXTRA.values.expected_component_count),
+  weight_sum:float64(EXTRA.values.weight_sum),
+  gate_cap:float64(EXTRA.values.gate_cap),
+  band_key:string(EXTRA.values.band_key),
+  reason_code:string(EXTRA.values.reason_code),
+  measured_component_set_json:string(EXTRA.values.measured_component_set),
+  component_scores_json:string(EXTRA.values.component_scores),
+  component_states_json:string(EXTRA.values.component_states),
+  component_reasons_json:string(EXTRA.values.component_reasons),
+  component_confidences_json:string(EXTRA.values.component_confidences),
+  gated_component_scores_json:string(EXTRA.values.gated_component_scores),
+  profile_key:string(EXTRA.values.profile_key),
+  parameter_status:string(EXTRA.values.parameter_status),
+  reference_version:string(EXTRA.values.reference_version),
+  event_id:string(EXTRA.event_id),
+  payload_hash:string(EXTRA.payload_hash)
+
+make_event tick_end_utc
+set_timestamp options(max_time_diff:1h), tick_end_utc
+dedup event_id, payload_hash
+
+pick_col
+  tick_end_utc,
+  schema_version,
+  origin,
+  environment,
+  route,
+  logical_key_json,
+  context_incident_id,
+  context_definition_version,
+  context_parameter_version,
+  context_input_context_hash,
+  site_score,
+  site_state,
+  confidence,
+  measured_component_count,
+  expected_component_count,
+  weight_sum,
+  gate_cap,
+  band_key,
+  reason_code,
+  measured_component_set_json,
+  component_scores_json,
+  component_states_json,
+  component_reasons_json,
+  component_confidences_json,
+  gated_component_scores_json,
+  profile_key,
+  parameter_status,
+  reference_version,
+  event_id,
+  payload_hash

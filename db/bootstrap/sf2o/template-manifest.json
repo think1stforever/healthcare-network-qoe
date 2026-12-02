@@ -1,0 +1,38 @@
+{
+  "architecture": "external_python_worker",
+  "status": "ZERO_ACCOUNTADMIN_ZERO_USERADMIN_READY",
+  "scope": {
+    "collector_host": "000000000000.collect.observeinc.com:443",
+    "environment": "dev",
+    "observe_tenant_id": "000000000000",
+    "snowflake_database": "HEALTH_OPS_DB",
+    "source_schema": "STG_OBSERVE",
+    "ledger_schema": "SF2O_SEND",
+    "warehouse": "HEALTH_OPS_WH_S",
+    "source_tables": [
+      "HEALTH_OPS_DB.STG_OBSERVE.QOE_V2_SITE_QOE",
+      "HEALTH_OPS_DB.STG_OBSERVE.QOE_V2_COMPONENT_SCORE",
+      "HEALTH_OPS_DB.STG_OBSERVE.QOE_V2_EDGE_SCORE",
+      "HEALTH_OPS_DB.STG_OBSERVE.QOE_V2_PATH_SCORE"
+    ]
+  },
+  "roles": {
+    "account_admin_required": false,
+    "user_admin_required": false,
+    "sys_admin_required": false,
+    "schema_admin_role": "HEALTH_OPS_ADMIN_ROLE",
+    "warehouse_grant_role": "HEALTH_OPS_ADMIN_ROLE",
+    "migration_deploy_role": "HEALTH_OPS_ENG_ROLE",
+    "publisher_database_role": "HEALTH_OPS_DB.SF2O_PUBLISHER_DR",
+    "publisher_account_role_input": "{{SF2O_PUBLISHER_ROLE}}"
+  },
+  "sql_templates": [
+    "01_admin_health_ops_setup.sql",
+    "02_post_object_grants_admin.sql",
+    "03_rollback_admin.sql",
+    "04_read_only_grant_audit.sql"
+  ],
+  "rollback_template": "03_rollback_admin.sql",
+  "read_only_audit_template": "04_read_only_grant_audit.sql",
+  "observe_token_location": "External secret store only (Azure Key Vault kv-healthops-dev or reviewer-protected GitHub Environment snowflake-sf2o-send). Never stored in Snowflake."
+}

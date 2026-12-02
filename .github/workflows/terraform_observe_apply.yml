@@ -1,0 +1,66 @@
+name: Observe Terraform Apply
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/prod/**"
+      - "infra/modules/**"
+  workflow_dispatch:
+    inputs:
+      auto_approve:
+        description: "Set true to apply the reviewed plan"
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  apply:
+    name: Terraform apply (infra/prod)
+    runs-on: ubuntu-latest
+    environment: prod-observe-apply
+    defaults:
+      run:
+        working-directory: infra/prod
+    env:
+      ARM_USE_OIDC: true
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_azure_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_observe_customer_id: ${{ vars.OBSERVE_CUSTOMER_ID }}
+      TF_VAR_key_vault_name: ${{ vars.AZURE_KEY_VAULT_NAME }}
+      TF_VAR_key_vault_resource_group_name: ${{ vars.AZURE_KEY_VAULT_RG }}
+      TF_VAR_controlup_prod_token_id: ${{ vars.CONTROLUP_PROD_TOKEN_ID }}
+      TF_VAR_ms_teams_prod_token_id: ${{ vars.MS_TEAMS_PROD_TOKEN_ID }}
+
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+
+      - name: Terraform Init
+        run: |
+          terraform init -input=false \
+            -backend-config="resource_group_name=${{ vars.TFSTATE_RG }}" \
+            -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}" \
+            -backend-config="container_name=${{ vars.TFSTATE_CONTAINER }}" \
+            -backend-config="key=${{ vars.TFSTATE_KEY || 'observe/prod/terraform.tfstate' }}" \
+            -backend-config="subscription_id=${{ secrets.AZURE_SUBSCRIPTION_ID }}"
+
+      - name: Terraform Plan & Classify Environment
+        run: |
+          terraform plan -input=false -no-color -out=tfplan.bin
+          terraform show -json tfplan.bin > tfplan.json
+          python3 scripts/classify_plan_env.py tfplan.json
+
+      - name: Terraform Apply
+        if: github.event_name == 'push' || inputs.auto_approve == true
+        run: terraform apply -input=false -auto-approve tfplan.bin

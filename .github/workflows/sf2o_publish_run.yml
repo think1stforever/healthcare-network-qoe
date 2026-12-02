@@ -1,0 +1,72 @@
+name: SF2O External Publisher Run
+
+on:
+  workflow_dispatch:
+    inputs:
+      preflight_only:
+        description: Verify read-only Snowflake UTC session, views, and ledger access without sending
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  SNOWFLAKE_ACCOUNT: ${{ vars.SNOWFLAKE_ACCOUNT }}
+  SNOWFLAKE_DATABASE: HEALTH_OPS_DB
+  SNOWFLAKE_SCHEMA: SF2O_SEND
+  SNOWFLAKE_WAREHOUSE: HEALTH_OPS_WH_S
+  SNOWFLAKE_ROLE: ${{ vars.SF2O_PUBLISHER_ROLE }}
+  SF2O_HTTP_DEADLINE_SECONDS: "20"
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: snowflake-sf2o-send
+    timeout-minutes: 4
+    concurrency:
+      group: sf2o-publish-dev
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: "0.12.23"
+          python-version: "3.12"
+
+      - name: Validate audited SF2O runtime role
+        shell: bash
+        run: |
+          ROLE_UPPER="$(printf '%s' "${SNOWFLAKE_ROLE:-}" | tr '[:lower:]' '[:upper:]' | xargs)"
+          if [ -z "$ROLE_UPPER" ]; then
+            echo "::error::vars.SF2O_PUBLISHER_ROLE must be configured to an audited least-privilege runtime role."
+            exit 1
+          fi
+          case "$ROLE_UPPER" in
+            ACCOUNTADMIN|SECURITYADMIN|USERADMIN|SYSADMIN|HEALTH_OPS_ADMIN_ROLE|HEALTH_OPS_ENG_ROLE)
+              echo "::error::SF2O_PUBLISHER_ROLE ($ROLE_UPPER) is overprivileged; configure a dedicated audited runtime role bound to HEALTH_OPS_DB.SF2O_PUBLISHER_DR."
+              exit 1
+              ;;
+          esac
+
+      - name: Run SF2O preflight check
+        if: ${{ inputs.preflight_only == true }}
+        shell: bash
+        env:
+          SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_DDL_USERNAME_NONPROD }}
+          SNOWFLAKE_PRIVATE_KEY_PEM: ${{ secrets.SNOWFLAKE_DDL_PKEY_NONPROD }}
+        run: uv run --frozen --extra deploy python -m observe_publish.runner --preflight-only
+
+      - name: Run SF2O external publisher once
+        if: ${{ inputs.preflight_only == false }}
+        shell: bash
+        env:
+          SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_DDL_USERNAME_NONPROD }}
+          SNOWFLAKE_PRIVATE_KEY_PEM: ${{ secrets.SNOWFLAKE_DDL_PKEY_NONPROD }}
+          OBSERVE_INGEST_TOKEN: ${{ secrets.SF2O_OBSERVE_INGEST_TOKEN_DEV }}
+        run: uv run --frozen --extra deploy python -m observe_publish.runner

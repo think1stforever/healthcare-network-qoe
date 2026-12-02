@@ -1,0 +1,205 @@
+{
+  "version": "qoe-sample-baselines-v1",
+  "timezone": "UTC",
+  "window_semantics": "[start_utc,end_utc)",
+  "incident_id": "INC0010001",
+  "route_classes": [
+    "raw_required",
+    "observe_transformed_required",
+    "reference_snapshot",
+    "optional_validation",
+    "excluded"
+  ],
+  "v1_dataset_ids": [
+    "41000003",
+    "41000001"
+  ],
+  "target_map": {
+    "raw_payloads": "OBSERVE_RAW_LANDING",
+    "run_watermark_errors": "OBSERVE_INGEST_RUN",
+    "typed_normalized_metrics": "QOE_NORMALIZED_METRIC",
+    "observe_five_minute_features": "QOE_FEATURE_5M",
+    "entity_and_site_context": "QOE_ENTITY_SNAPSHOT",
+    "component_and_traffic_class_scores": "QOE_COMPONENT_SCORE",
+    "versioned_reference_rows": "QOE_REFERENCE_SNAPSHOT",
+    "event_time_replay_control_planned": "QOE_REPLAY_RUN",
+    "event_time_replay_snapshots_planned": "QOE_REPLAY_SNAPSHOT"
+  },
+  "scoring_authority": {
+    "live_v1_authority": "Observe",
+    "snowflake_role": "HEALTH_OPS_ENG_ROLE",
+    "promotion_gate": "DEV only; no scoring in ingestion"
+  },
+  "health_check": {
+    "read_only": true,
+    "v1_dataset_ids_only": true,
+    "maximum_window_minutes": 5,
+    "maximum_rows_per_dataset": 1000,
+    "status": "disabled: approved routes prohibit unscoped full-row probes"
+  },
+  "status": "APPROVED_DEV_ONLY",
+  "incident_window_status": "APPROVED_2026-10-12",
+  "scope_version": "sample-baselines-v1",
+  "incident_window": {
+    "start_utc": "2026-09-08T21:10:00Z",
+    "end_utc": "2026-09-15T21:10:00Z"
+  },
+  "e2e_dataset_ids": [
+    "41000003",
+    "41000001"
+  ],
+  "routes": [
+    {
+      "dataset_id": "41000003",
+      "canonical_name": "Wireless/site_health_5m_curated",
+      "purpose": "wireless_ap_baseline_7d",
+      "source_type": "Event",
+      "route_class": "reference_snapshot",
+      "included_in_v1": true,
+      "owner_role": "SD-WAN telemetry data owner (person to be named before approval)",
+      "cadence": {
+        "basis": "one approved extraction window",
+        "status": "one-time"
+      },
+      "time_field": {
+        "field": null,
+        "semantics": "non-temporal aggregate snapshot; retrieval time only",
+        "status": "verified_live_read_only"
+      },
+      "extraction_window": {
+        "timezone": "UTC",
+        "semantics": "[start_utc,end_utc)",
+        "bounds": "pinned to scope.window; approved reference baseline"
+      },
+      "lookback": {
+        "duration": null,
+        "status": "approved",
+        "basis": "approved reference baseline"
+      },
+      "retention": {
+        "duration_days": null,
+        "status": "DEV only",
+        "basis": "approved reference snapshot"
+      },
+      "privacy": {
+        "classification": "approved DEV projection or aggregate",
+        "approval_status": "approved",
+        "permitted_content": "manifest approved_fields only"
+      },
+      "failure": {
+        "on_api_failure": "fail closed",
+        "on_row_cap": "fail closed; no raw or split fallback",
+        "promotion": "DEV only"
+      },
+      "landing_table": "OBSERVE_RAW_LANDING",
+      "projection_table": "QOE_REFERENCE_SNAPSHOT",
+      "definition_version": {
+        "value": "qoe-sample-baselines-v1",
+        "status": "approved"
+      },
+      "scope": {
+        "kind": "approved_reference_aggregate",
+        "filter_opal": "filter site_code = \"MECLIN8\" or site_code = \"MECLIN9\" or site_code = \"MECLN10\" or site_code = \"MECLN11\" or site_code = \"MECLN12\" or site_code = \"MECLN13\" or site_code = \"MEHOSP1\" or site_code = \"MECLIN1\" or site_code = \"MEDIAG1\" or site_code = \"MEDIAG2\" or site_code = \"MECLN14\" or site_code = \"MEHOSP2\" or site_code = \"MECLN15\" or site_code = \"MEHOSP3\" or site_code = \"MECLIN2\" or site_code = \"MEOFFC1\" or site_code = \"MECLIN3\" or site_code = \"MECLIN4\" or site_code = \"MECLIN5\" or site_code = \"MECLIN6\" or site_code = \"MECLIN7\"\nstatsby median:percentile(ap_device_count,0.5), p10:percentile(ap_device_count,0.1), p90:percentile(ap_device_count,0.9), poll_count:count(), group_by(site_code)",
+        "approved_fields": [
+          "median",
+          "p10",
+          "p90",
+          "poll_count",
+          "site_code"
+        ],
+        "approved_opal_sha256": "4763904226b9760e4e69decca5578579ee7adce856cb72fc52ed039d19592542",
+        "window": {
+          "start_utc": "2026-09-08T21:10:00Z",
+          "end_utc": "2026-09-15T21:10:00Z"
+        },
+        "approval": "approved reference baseline",
+        "verified_row_count": 18,
+        "expected_absence": {
+          "site_codes": [
+            "MECLIN5",
+            "MECLIN6",
+            "MECLIN7"
+          ],
+          "reason": "Zero Wireless rows for these primary sites are expected and are not a route failure."
+        }
+      },
+      "route_id": "wireless_ap_baseline_7d"
+    },
+    {
+      "dataset_id": "41000001",
+      "canonical_name": "SDWAN/Prometheus Metrics",
+      "purpose": "latency_baseline_7d",
+      "source_type": "Event",
+      "route_class": "reference_snapshot",
+      "included_in_v1": true,
+      "owner_role": "SD-WAN telemetry data owner (person to be named before approval)",
+      "cadence": {
+        "basis": "one approved extraction window",
+        "status": "one-time"
+      },
+      "time_field": {
+        "field": null,
+        "semantics": "non-temporal aggregate snapshot; retrieval time only",
+        "status": "verified_live_read_only"
+      },
+      "extraction_window": {
+        "timezone": "UTC",
+        "semantics": "[start_utc,end_utc)",
+        "bounds": "pinned to scope.window; approved reference baseline"
+      },
+      "lookback": {
+        "duration": null,
+        "status": "approved",
+        "basis": "approved reference baseline"
+      },
+      "retention": {
+        "duration_days": null,
+        "status": "DEV only",
+        "basis": "approved reference snapshot"
+      },
+      "privacy": {
+        "classification": "approved DEV projection or aggregate",
+        "approval_status": "approved",
+        "permitted_content": "manifest approved_fields only"
+      },
+      "failure": {
+        "on_api_failure": "fail closed",
+        "on_row_cap": "fail closed; no raw or split fallback",
+        "promotion": "DEV only"
+      },
+      "landing_table": "OBSERVE_RAW_LANDING",
+      "projection_table": "QOE_REFERENCE_SNAPSHOT",
+      "definition_version": {
+        "value": "qoe-sample-baselines-v1",
+        "status": "approved"
+      },
+      "scope": {
+        "kind": "approved_reference_aggregate",
+        "filter_opal": "filter starts_with(string(labels.edge_name), \"MEHOSP1\") or starts_with(string(labels.edge_name), \"MECLIN1\") or starts_with(string(labels.edge_name), \"MEHOSP2\") or starts_with(string(labels.edge_name), \"MEHOSP3\") or starts_with(string(labels.edge_name), \"MECLIN2\") or starts_with(string(labels.edge_name), \"MEOFFC1\") or starts_with(string(labels.edge_name), \"MECLIN3\") or starts_with(string(labels.edge_name), \"MECLIN4\") or starts_with(string(labels.edge_name), \"MECLIN5\") or starts_with(string(labels.edge_name), \"MECLIN6\") or starts_with(string(labels.edge_name), \"MECLIN7\")\nfilter (metric = \"vcePathRxAveLatency\" or metric = \"vcePathTxAveLatency\") and not is_null(float64(value))\nmake_col site_code:case(starts_with(string(labels.edge_name), \"MEHOSP1\"), \"MEHOSP1\", starts_with(string(labels.edge_name), \"MECLIN1\"), \"MECLIN1\", starts_with(string(labels.edge_name), \"MEHOSP2\"), \"MEHOSP2\", starts_with(string(labels.edge_name), \"MEHOSP3\"), \"MEHOSP3\", starts_with(string(labels.edge_name), \"MECLIN2\"), \"MECLIN2\", starts_with(string(labels.edge_name), \"MEOFFC1\"), \"MEOFFC1\", starts_with(string(labels.edge_name), \"MECLIN3\"), \"MECLIN3\", starts_with(string(labels.edge_name), \"MECLIN4\"), \"MECLIN4\", starts_with(string(labels.edge_name), \"MECLIN5\"), \"MECLIN5\", starts_with(string(labels.edge_name), \"MECLIN6\"), \"MECLIN6\", starts_with(string(labels.edge_name), \"MECLIN7\"), \"MECLIN7\", true, string_null()), direction:if(metric = \"vcePathRxAveLatency\", \"RX\", \"TX\"), utc_hour:int64(format_time(row_start_time(), \"HH24\", \"UTC\"))\nstatsby median:percentile(value,0.5), p16:percentile(value,0.16), p84:percentile(value,0.84), p95:percentile(value,0.95), n:count(), group_by(site_code, direction, utc_hour)",
+        "approved_fields": [
+          "direction",
+          "median",
+          "n",
+          "p16",
+          "p84",
+          "p95",
+          "site_code",
+          "utc_hour"
+        ],
+        "approved_opal_sha256": "803d0a8c64fee4879ee2acdb0adfe83e8b4808bd24c6d23e5d89912ab8f9e4d1",
+        "window": {
+          "start_utc": "2026-09-08T21:10:00Z",
+          "end_utc": "2026-09-15T21:10:00Z"
+        },
+        "approval": "approved reference baseline",
+        "verified_row_count": 528,
+        "successful_poll_definition": "non-null numeric value"
+      },
+      "route_id": "latency_baseline_7d"
+    }
+  ],
+  "reconciliation_contract": {
+    "same_window_and_opal": true
+  },
+  "site_scope": {}
+}

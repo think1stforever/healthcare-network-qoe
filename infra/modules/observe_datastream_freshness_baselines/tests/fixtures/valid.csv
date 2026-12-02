@@ -1,0 +1,4 @@
+datastream,team,expected_cadence_minutes,max_lag_minutes,min_volume_percent,max_volume_percent
+MS_Teams,ms_teams,30,90,25,400
+VELO,sdwan,480,1215,0,0
+Voice,voice,5,30,50,200

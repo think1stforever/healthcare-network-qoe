@@ -1,0 +1,40 @@
+filter int64(DATASTREAM_ID) = ${datastream_id}
+// dev, stage and prod send to this datastream, each with its own ingest token;
+// only the prod token's rows feed the curated datasets.
+filter DATASTREAM_TOKEN_ID = "${prod_token_id}"
+
+make_col records_array: FIELDS."records"
+flatten_single records_array
+filter string(_c_records_array_value.record_type) = "controlup_alert"
+
+make_col
+  collected_at:        parse_isotime(string(_c_records_array_value.collected_at)),
+  trigger_time:        parse_isotime(string(_c_records_array_value.trigger_time)),
+  scout_id:            string(_c_records_array_value.scout_id),
+  scout_name:          string(_c_records_array_value.scout_name),
+  sub_type:            string(_c_records_array_value.sub_type),
+  alert_level:         string(_c_records_array_value.alert_level),
+  alert_state:         string(_c_records_array_value.alert_state),
+  state_count:         int64(_c_records_array_value.state_count),
+  state_count_meaning: string(_c_records_array_value.state_count_meaning),
+  hive_id:             coalesce(int64(_c_records_array_value.hive_id), int64(_c_records_array_value.cloud_hive_id)),
+  hive_type:           lower(string(_c_records_array_value.execution_location_type)),
+  source:              string(_c_records_array_value.source)
+
+make_col event_time: coalesce(trigger_time, collected_at)
+set_valid_from options(max_time_diff:4h), event_time
+
+pick_col
+  event_time,
+  collected_at,
+  trigger_time,
+  scout_id,
+  scout_name,
+  sub_type,
+  alert_level,
+  alert_state,
+  state_count,
+  state_count_meaning,
+  hive_id,
+  hive_type,
+  source

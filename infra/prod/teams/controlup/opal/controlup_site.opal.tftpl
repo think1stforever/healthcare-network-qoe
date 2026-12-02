@@ -1,0 +1,39 @@
+filter int64(DATASTREAM_ID) = ${datastream_id}
+// dev, stage and prod send to this datastream, each with its own ingest token;
+// only the prod token's rows feed the curated datasets.
+filter DATASTREAM_TOKEN_ID = "${prod_token_id}"
+
+make_col records_array: FIELDS."records"
+flatten_single records_array
+filter string(_c_records_array_value.record_type) = "controlup_hive"
+
+make_col
+  collected_at: parse_isotime(string(_c_records_array_value.collected_at)),
+  hive_type:    lower(string(_c_records_array_value.hive_type)),
+  name:         string(_c_records_array_value.name),
+  slug:         string(_c_records_array_value.slug)
+
+make_col
+  site_code:     if(hive_type = "custom", replace_regex(name, / - .*$/, ""), slug),
+  facility_name: if(hive_type = "custom", replace_regex(replace_regex(replace_regex(name, /^[^-]+ - /, ""), / - [^-]+$/, ""), /^EHR /, ""), name),
+  site_state:    if(hive_type = "custom", substring(name, 0, 2), ""),
+  location_type: case(hive_type = "cloud", "cloud_region", name ~ /Azure/, "cloud_region", name ~ /Datacenter/, "datacenter", true, "facility")
+
+filter site_code != ""
+
+pick_col
+  BUNDLE_TIMESTAMP,
+  collected_at,
+  site_code,
+  facility_name,
+  site_state,
+  location_type
+
+make_resource options(expiry:25h),
+  collected_at,
+  facility_name,
+  site_state,
+  location_type,
+  primary_key(site_code)
+
+set_label facility_name

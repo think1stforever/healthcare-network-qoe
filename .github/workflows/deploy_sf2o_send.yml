@@ -1,0 +1,127 @@
+name: Snowflake SF2O Ledger Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply SF2O_SEND ledger migrations (zero ACCOUNTADMIN / zero USERADMIN)
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  SNOWFLAKE_ACCOUNT: ${{ vars.SNOWFLAKE_ACCOUNT }}
+  SF_DATABASE: HEALTH_OPS_DB
+  SF_SCHEMA: SF2O_SEND
+  SF_WAREHOUSE: HEALTH_OPS_WH_S
+  SF_ROLE: ${{ vars.OBSERVE_DDL_ROLE || 'HEALTH_OPS_ENG_ROLE' }}
+  SF_HISTORY: HEALTH_OPS_DB.SF2O_SEND.SF2O_SCHEMACHANGE_HISTORY
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: snowflake-sf2o-send
+    concurrency:
+      group: snowflake-sf2o-send-dev
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Install schemachange
+        run: python -m pip install -r db/requirements.txt
+
+      - name: Write Snowflake private key
+        shell: bash
+        env:
+          SF_PKEY: ${{ secrets.SNOWFLAKE_DDL_PKEY_NONPROD }}
+        run: |
+          umask 077
+          KEY_FILE="$(mktemp "${RUNNER_TEMP:-/tmp}/sf_pkey.XXXXXX.pem")"
+          chmod 600 "$KEY_FILE"
+          export SF_PKEY KEY_FILE
+          python3 - <<'PYEOF'
+          import os
+          import re
+          import sys
+
+          raw = os.environ["SF_PKEY"].strip()
+          begin = re.search(r"-----BEGIN [^-]+-----", raw)
+          end = re.search(r"-----END [^-]+-----", raw)
+          if not (begin and end):
+              sys.stderr.write("SNOWFLAKE_DDL_PKEY_NONPROD is empty or not PEM-formatted\n")
+              sys.exit(1)
+          header, footer = begin.group(0), end.group(0)
+          body = re.sub(r"\s+", "", raw[raw.find(header) + len(header) : raw.rfind(footer)])
+          lines = [header, *(body[offset : offset + 64] for offset in range(0, len(body), 64)), footer]
+          fd = os.open(os.environ["KEY_FILE"], os.O_WRONLY | os.O_TRUNC, 0o600)
+          with os.fdopen(fd, "w", encoding="utf-8") as handle:
+              handle.write("\n".join(lines) + "\n")
+          PYEOF
+          echo "SNOWFLAKE_PRIVATE_KEY_PATH=${KEY_FILE}" >> "$GITHUB_ENV"
+          unset SF_PKEY
+
+      - name: SF2O ledger schemachange dry run
+        working-directory: db
+        shell: bash
+        env:
+          SF_USER: ${{ secrets.SNOWFLAKE_DDL_USERNAME_NONPROD }}
+        run: |
+          VARS=$(jq -n \
+            --arg database "$SF_DATABASE" \
+            --arg schema "$SF_SCHEMA" \
+            '{"database":$database,"schema":$schema}')
+          schemachange deploy \
+            --config-folder . \
+            --root-folder sf2o \
+            --snowflake-account "$SNOWFLAKE_ACCOUNT" \
+            --snowflake-user "$SF_USER" \
+            --snowflake-database "$SF_DATABASE" \
+            --snowflake-schema "$SF_SCHEMA" \
+            --snowflake-warehouse "$SF_WAREHOUSE" \
+            --snowflake-role "$SF_ROLE" \
+            --change-history-table "$SF_HISTORY" \
+            --vars "$VARS" \
+            --dry-run \
+            --verbose
+
+      - name: Apply SF2O ledger schemachange migrations
+        if: ${{ inputs.apply == true }}
+        working-directory: db
+        shell: bash
+        env:
+          SF_USER: ${{ secrets.SNOWFLAKE_DDL_USERNAME_NONPROD }}
+        run: |
+          VARS=$(jq -n \
+            --arg database "$SF_DATABASE" \
+            --arg schema "$SF_SCHEMA" \
+            '{"database":$database,"schema":$schema}')
+          schemachange deploy \
+            --config-folder . \
+            --root-folder sf2o \
+            --snowflake-account "$SNOWFLAKE_ACCOUNT" \
+            --snowflake-user "$SF_USER" \
+            --snowflake-database "$SF_DATABASE" \
+            --snowflake-schema "$SF_SCHEMA" \
+            --snowflake-warehouse "$SF_WAREHOUSE" \
+            --snowflake-role "$SF_ROLE" \
+            --change-history-table "$SF_HISTORY" \
+            --vars "$VARS" \
+            --verbose
+
+      - name: Remove Snowflake private key
+        if: always()
+        shell: bash
+        run: |
+          if [ -n "${SNOWFLAKE_PRIVATE_KEY_PATH:-}" ]; then
+            rm -f "$SNOWFLAKE_PRIVATE_KEY_PATH"
+          fi

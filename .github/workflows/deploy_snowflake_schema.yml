@@ -1,0 +1,177 @@
+name: Snowflake Schema (Observe ingest)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "db/migrations/**"
+      - "db/schemachange-config.yml"
+      - "db/requirements.txt"
+      - ".github/workflows/deploy_snowflake_schema.yml"
+  push:
+    branches: [main]
+    paths:
+      - "db/migrations/**"
+      - "db/schemachange-config.yml"
+      - "db/requirements.txt"
+      - ".github/workflows/deploy_snowflake_schema.yml"
+  workflow_dispatch:
+    inputs:
+      plan_only:
+        description: Run dry-run only (skip apply)
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  SNOWFLAKE_ACCOUNT: ${{ vars.SNOWFLAKE_ACCOUNT }}
+  SF_DATABASE: HEALTH_OPS_DB
+  SF_SCHEMA: STG_OBSERVE
+  SF_WAREHOUSE: HEALTH_OPS_WH_S
+
+jobs:
+  plan:
+    name: dev -- Snowflake Schema Plan
+    if: ${{ vars.OBSERVE_DDL_ROLE != '' && vars.SNOWFLAKE_ACCOUNT != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Install schemachange
+        run: pip install -r db/requirements.txt
+
+      - name: Write Snowflake private key
+        shell: bash
+        env:
+          SF_PKEY: ${{ secrets.SNOWFLAKE_DDL_PKEY_NONPROD }}
+        run: |
+          export SF_PKEY
+          python3 - <<'PYEOF' > /tmp/sf_pkey.pem
+          import re, os, sys
+          raw = os.environ["SF_PKEY"].strip()
+          m_b = re.search(r"-----BEGIN [^-]+-----", raw)
+          m_e = re.search(r"-----END [^-]+-----", raw)
+          if not (m_b and m_e):
+              sys.stderr.write("SNOWFLAKE_DDL_PKEY_NONPROD is empty or not PEM-formatted\n")
+              sys.exit(1)
+          b, e = m_b.group(0), m_e.group(0)
+          body = re.sub(r"\s+", "", raw[raw.find(b)+len(b):raw.rfind(e)])
+          print(b)
+          for i in range(0, len(body), 64):
+              print(body[i:i+64])
+          print(e)
+          PYEOF
+          chmod 600 /tmp/sf_pkey.pem
+          unset SF_PKEY
+
+      - name: Snowflake Schema Plan (dry-run)
+        working-directory: db
+        shell: bash
+        env:
+          SF_USER: ${{ secrets.SNOWFLAKE_DDL_USERNAME_NONPROD }}
+          SF_DDL_ROLE: ${{ vars.OBSERVE_DDL_ROLE }}
+          SNOWFLAKE_PRIVATE_KEY_PATH: /tmp/sf_pkey.pem
+        run: |
+          VARS=$(jq -n \
+            --arg db "$SF_DATABASE" \
+            --arg sc "$SF_SCHEMA" \
+            '{"database":$db,"schema":$sc}')
+          schemachange deploy \
+            --config-folder . \
+            --snowflake-account "$SNOWFLAKE_ACCOUNT" \
+            --snowflake-user "$SF_USER" \
+            --snowflake-database "$SF_DATABASE" \
+            --snowflake-schema "$SF_SCHEMA" \
+            --snowflake-warehouse "$SF_WAREHOUSE" \
+            --snowflake-role "$SF_DDL_ROLE" \
+            --change-history-table "$SF_DATABASE.$SF_SCHEMA.SCHEMACHANGE_HISTORY" \
+            --vars "$VARS" \
+            --dry-run \
+            --verbose
+
+      - name: Remove Snowflake private key
+        if: always()
+        run: rm -f /tmp/sf_pkey.pem
+
+  apply:
+    name: dev -- Snowflake Schema Apply
+    needs: plan
+    if: ${{ vars.OBSERVE_DDL_ROLE != '' && vars.SNOWFLAKE_ACCOUNT != '' && github.event_name != 'pull_request' && !inputs.plan_only }}
+    runs-on: ubuntu-latest
+    environment: dev
+    concurrency:
+      group: snowflake-observe-dev
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Install schemachange
+        run: pip install -r db/requirements.txt
+
+      - name: Write Snowflake private key
+        shell: bash
+        env:
+          SF_PKEY: ${{ secrets.SNOWFLAKE_DDL_PKEY_NONPROD }}
+        run: |
+          export SF_PKEY
+          python3 - <<'PYEOF' > /tmp/sf_pkey.pem
+          import re, os, sys
+          raw = os.environ["SF_PKEY"].strip()
+          m_b = re.search(r"-----BEGIN [^-]+-----", raw)
+          m_e = re.search(r"-----END [^-]+-----", raw)
+          if not (m_b and m_e):
+              sys.stderr.write("SNOWFLAKE_DDL_PKEY_NONPROD is empty or not PEM-formatted\n")
+              sys.exit(1)
+          b, e = m_b.group(0), m_e.group(0)
+          body = re.sub(r"\s+", "", raw[raw.find(b)+len(b):raw.rfind(e)])
+          print(b)
+          for i in range(0, len(body), 64):
+              print(body[i:i+64])
+          print(e)
+          PYEOF
+          chmod 600 /tmp/sf_pkey.pem
+          unset SF_PKEY
+
+      - name: Snowflake Schema Apply
+        working-directory: db
+        shell: bash
+        env:
+          SF_USER: ${{ secrets.SNOWFLAKE_DDL_USERNAME_NONPROD }}
+          SF_DDL_ROLE: ${{ vars.OBSERVE_DDL_ROLE }}
+          SNOWFLAKE_PRIVATE_KEY_PATH: /tmp/sf_pkey.pem
+        run: |
+          VARS=$(jq -n \
+            --arg db "$SF_DATABASE" \
+            --arg sc "$SF_SCHEMA" \
+            '{"database":$db,"schema":$sc}')
+          schemachange deploy \
+            --config-folder . \
+            --snowflake-account "$SNOWFLAKE_ACCOUNT" \
+            --snowflake-user "$SF_USER" \
+            --snowflake-database "$SF_DATABASE" \
+            --snowflake-schema "$SF_SCHEMA" \
+            --snowflake-warehouse "$SF_WAREHOUSE" \
+            --snowflake-role "$SF_DDL_ROLE" \
+            --change-history-table "$SF_DATABASE.$SF_SCHEMA.SCHEMACHANGE_HISTORY" \
+            --vars "$VARS" \
+            --verbose
+
+      - name: Remove Snowflake private key
+        if: always()
+        run: rm -f /tmp/sf_pkey.pem

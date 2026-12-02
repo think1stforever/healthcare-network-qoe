@@ -1,0 +1,2 @@
+datastream,team,expected_cadence_minutes,max_lag_minutes,min_volume_percent,max_volume_percent
+Snowflake_QoE_Publish,sdwan,5,0,0,0

@@ -1,0 +1,2 @@
+SiteScope,rtt_good_ms,rtt_critical_ms,loss_good_pct,loss_critical_pct,jitter_good_ms,jitter_critical_ms,weight_rtt,weight_loss,weight_jitter,weight_rtt_jitter_rtt,weight_rtt_jitter_jitter,weight_rtt_loss_rtt,weight_rtt_loss_loss,weight_jitter_loss_jitter,weight_jitter_loss_loss,grade_excellent_min,grade_good_min,grade_fair_min,grade_poor_min,breach_rtt_ms,breach_loss_pct,breach_jitter_ms
+ALL,60.0,500.0,0.5,10.0,3.0,30.0,0.30,0.40,0.30,0.50,0.50,0.43,0.57,0.43,0.57,9.0,7.5,5.0,2.5,500.0,10.0,30.0

@@ -1,0 +1,333 @@
+{
+  "version": "qoe-sample-controlup-v1",
+  "timezone": "UTC",
+  "window_semantics": "[start_utc,end_utc)",
+  "incident_id": "INC0010001",
+  "route_classes": [
+    "raw_required",
+    "observe_transformed_required",
+    "reference_snapshot",
+    "optional_validation",
+    "excluded"
+  ],
+  "v1_dataset_ids": [
+    "41000020",
+    "41000021"
+  ],
+  "target_map": {
+    "raw_payloads": "OBSERVE_RAW_LANDING",
+    "run_watermark_errors": "OBSERVE_INGEST_RUN",
+    "typed_normalized_metrics": "QOE_NORMALIZED_METRIC",
+    "observe_five_minute_features": "QOE_FEATURE_5M",
+    "entity_and_site_context": "QOE_ENTITY_SNAPSHOT",
+    "component_and_traffic_class_scores": "QOE_COMPONENT_SCORE",
+    "versioned_reference_rows": "QOE_REFERENCE_SNAPSHOT",
+    "event_time_replay_control_planned": "QOE_REPLAY_RUN",
+    "event_time_replay_snapshots_planned": "QOE_REPLAY_SNAPSHOT"
+  },
+  "scoring_authority": {
+    "live_v1_authority": "Observe",
+    "snowflake_role": "HEALTH_OPS_ENG_ROLE",
+    "promotion_gate": "DEV only; no scoring in ingestion"
+  },
+  "health_check": {
+    "read_only": true,
+    "v1_dataset_ids_only": true,
+    "maximum_window_minutes": 5,
+    "maximum_rows_per_dataset": 1000,
+    "status": "disabled: approved routes prohibit unscoped full-row probes"
+  },
+  "status": "APPROVED_DEV_ONLY",
+  "incident_window_status": "APPROVED_2026-10-09",
+  "scope_version": "sample-controlup-v1",
+  "incident_window": {
+    "start_utc": "2026-09-15T20:45:00Z",
+    "end_utc": "2026-09-16T04:15:00Z"
+  },
+  "e2e_dataset_ids": [
+    "41000020",
+    "41000021"
+  ],
+  "routes": [
+    {
+      "dataset_id": "41000020",
+      "canonical_name": "ControlUp/Test/Entra_ID",
+      "purpose": "incident",
+      "source_type": "Event",
+      "route_class": "observe_transformed_required",
+      "included_in_v1": true,
+      "owner_role": "SD-WAN telemetry data owner (person to be named before approval)",
+      "cadence": {
+        "basis": "one approved extraction window",
+        "status": "one-time"
+      },
+      "time_field": {
+        "field": "test_time",
+        "semantics": "UTC",
+        "status": "approved"
+      },
+      "extraction_window": {
+        "timezone": "UTC",
+        "semantics": "[start_utc,end_utc)",
+        "bounds": "pinned to scope.window; approved 2026-10-09"
+      },
+      "lookback": {
+        "duration": null,
+        "status": "approved",
+        "basis": "approved sample extraction window"
+      },
+      "retention": {
+        "duration_days": null,
+        "status": "DEV only",
+        "basis": "approved reference snapshot"
+      },
+      "privacy": {
+        "classification": "approved DEV projection or aggregate",
+        "approval_status": "approved",
+        "permitted_content": "manifest approved_fields only"
+      },
+      "failure": {
+        "on_api_failure": "fail closed",
+        "on_row_cap": "fail aggregate; split projection",
+        "promotion": "DEV only"
+      },
+      "landing_table": "OBSERVE_RAW_LANDING",
+      "projection_table": "QOE_SYNTHETIC_TEST",
+      "definition_version": {
+        "value": "qoe-sample-controlup-v1",
+        "status": "approved"
+      },
+      "scope": {
+        "kind": "approved_projection",
+        "filter_opal": "pick_col test_time, collected_at, scout_id, sub_type, status, latency_ms",
+        "approved_fields": [
+          "test_time",
+          "collected_at",
+          "scout_id",
+          "sub_type",
+          "status",
+          "latency_ms"
+        ],
+        "approved_opal_sha256": "59c5d7eadad31cb6498790a771e6e675308e29dd7f42df983ac741e8562d7dd1",
+        "window": {
+          "start_utc": "2026-09-15T20:45:00Z",
+          "end_utc": "2026-09-16T04:15:00Z"
+        },
+        "approval": "approved 2026-10-09"
+      },
+      "route_id": "41000020"
+    },
+    {
+      "dataset_id": "41000020",
+      "canonical_name": "ControlUp/Test/Entra_ID",
+      "purpose": "baseline_7d",
+      "source_type": "Event",
+      "route_class": "reference_snapshot",
+      "included_in_v1": true,
+      "owner_role": "SD-WAN telemetry data owner (person to be named before approval)",
+      "cadence": {
+        "basis": "one approved extraction window",
+        "status": "one-time"
+      },
+      "time_field": {
+        "field": "first_test",
+        "semantics": "UTC",
+        "status": "approved"
+      },
+      "extraction_window": {
+        "timezone": "UTC",
+        "semantics": "[start_utc,end_utc)",
+        "bounds": "pinned to scope.window; approved 2026-10-09"
+      },
+      "lookback": {
+        "duration": null,
+        "status": "approved",
+        "basis": "approved sample extraction window"
+      },
+      "retention": {
+        "duration_days": null,
+        "status": "DEV only",
+        "basis": "approved reference snapshot"
+      },
+      "privacy": {
+        "classification": "approved DEV projection or aggregate",
+        "approval_status": "approved",
+        "permitted_content": "manifest approved_fields only"
+      },
+      "failure": {
+        "on_api_failure": "fail closed",
+        "on_row_cap": "fail aggregate; split projection",
+        "promotion": "DEV only"
+      },
+      "landing_table": "OBSERVE_RAW_LANDING",
+      "projection_table": "QOE_REFERENCE_SNAPSHOT",
+      "definition_version": {
+        "value": "qoe-sample-controlup-v1",
+        "status": "approved"
+      },
+      "scope": {
+        "kind": "approved_reference_aggregate",
+        "filter_opal": "make_col scout_id, sub_type, t:test_time | make_col prev:window(lag(t,1), group_by(scout_id, sub_type), order_by(t)) | make_col gap_s:(t - prev)/1s | statsby tests:count(), first_test:min(t), last_test:max(t), gap_p50_s:percentile(gap_s,0.5), gap_p95_s:percentile(gap_s,0.95), success_rate:avg(if(status=\"success\",1,0)), group_by(scout_id, sub_type)",
+        "approved_fields": [
+          "scout_id",
+          "sub_type",
+          "tests",
+          "first_test",
+          "last_test",
+          "gap_p50_s",
+          "gap_p95_s",
+          "success_rate"
+        ],
+        "approved_opal_sha256": "aa348e6e9672ef1061b45cc775b0aee4c6125f14bb4f2664447d3b91421bd856",
+        "window": {
+          "start_utc": "2026-09-08T21:10:00Z",
+          "end_utc": "2026-09-15T21:10:00Z"
+        },
+        "approval": "approved 2026-10-09"
+      },
+      "route_id": "baseline_7d"
+    },
+    {
+      "dataset_id": "41000021",
+      "canonical_name": "ControlUp/Test/Net_HTTP",
+      "purpose": "incident",
+      "source_type": "Event",
+      "route_class": "observe_transformed_required",
+      "included_in_v1": true,
+      "owner_role": "SD-WAN telemetry data owner (person to be named before approval)",
+      "cadence": {
+        "basis": "one approved extraction window",
+        "status": "one-time"
+      },
+      "time_field": {
+        "field": "test_time",
+        "semantics": "UTC",
+        "status": "approved"
+      },
+      "extraction_window": {
+        "timezone": "UTC",
+        "semantics": "[start_utc,end_utc)",
+        "bounds": "pinned to scope.window; approved 2026-10-09"
+      },
+      "lookback": {
+        "duration": null,
+        "status": "approved",
+        "basis": "approved sample extraction window"
+      },
+      "retention": {
+        "duration_days": null,
+        "status": "DEV only",
+        "basis": "approved reference snapshot"
+      },
+      "privacy": {
+        "classification": "approved DEV projection or aggregate",
+        "approval_status": "approved",
+        "permitted_content": "manifest approved_fields only"
+      },
+      "failure": {
+        "on_api_failure": "fail closed",
+        "on_row_cap": "fail aggregate; split projection",
+        "promotion": "DEV only"
+      },
+      "landing_table": "OBSERVE_RAW_LANDING",
+      "projection_table": "QOE_SYNTHETIC_TEST",
+      "definition_version": {
+        "value": "qoe-sample-controlup-v1",
+        "status": "approved"
+      },
+      "scope": {
+        "kind": "approved_projection",
+        "filter_opal": "pick_col test_time, collected_at, scout_id, sub_type, status, latency_ms",
+        "approved_fields": [
+          "test_time",
+          "collected_at",
+          "scout_id",
+          "sub_type",
+          "status",
+          "latency_ms"
+        ],
+        "approved_opal_sha256": "59c5d7eadad31cb6498790a771e6e675308e29dd7f42df983ac741e8562d7dd1",
+        "window": {
+          "start_utc": "2026-09-15T20:45:00Z",
+          "end_utc": "2026-09-16T04:15:00Z"
+        },
+        "approval": "approved 2026-10-09"
+      },
+      "route_id": "41000021"
+    },
+    {
+      "dataset_id": "41000021",
+      "canonical_name": "ControlUp/Test/Net_HTTP",
+      "purpose": "baseline_7d",
+      "source_type": "Event",
+      "route_class": "reference_snapshot",
+      "included_in_v1": true,
+      "owner_role": "SD-WAN telemetry data owner (person to be named before approval)",
+      "cadence": {
+        "basis": "one approved extraction window",
+        "status": "one-time"
+      },
+      "time_field": {
+        "field": "first_test",
+        "semantics": "UTC",
+        "status": "approved"
+      },
+      "extraction_window": {
+        "timezone": "UTC",
+        "semantics": "[start_utc,end_utc)",
+        "bounds": "pinned to scope.window; approved 2026-10-09"
+      },
+      "lookback": {
+        "duration": null,
+        "status": "approved",
+        "basis": "approved sample extraction window"
+      },
+      "retention": {
+        "duration_days": null,
+        "status": "DEV only",
+        "basis": "approved reference snapshot"
+      },
+      "privacy": {
+        "classification": "approved DEV projection or aggregate",
+        "approval_status": "approved",
+        "permitted_content": "manifest approved_fields only"
+      },
+      "failure": {
+        "on_api_failure": "fail closed",
+        "on_row_cap": "fail aggregate; split projection",
+        "promotion": "DEV only"
+      },
+      "landing_table": "OBSERVE_RAW_LANDING",
+      "projection_table": "QOE_REFERENCE_SNAPSHOT",
+      "definition_version": {
+        "value": "qoe-sample-controlup-v1",
+        "status": "approved"
+      },
+      "scope": {
+        "kind": "approved_reference_aggregate",
+        "filter_opal": "make_col scout_id, sub_type, t:test_time | make_col prev:window(lag(t,1), group_by(scout_id, sub_type), order_by(t)) | make_col gap_s:(t - prev)/1s | statsby tests:count(), first_test:min(t), last_test:max(t), gap_p50_s:percentile(gap_s,0.5), gap_p95_s:percentile(gap_s,0.95), success_rate:avg(if(status=\"success\",1,0)), group_by(scout_id, sub_type)",
+        "approved_fields": [
+          "scout_id",
+          "sub_type",
+          "tests",
+          "first_test",
+          "last_test",
+          "gap_p50_s",
+          "gap_p95_s",
+          "success_rate"
+        ],
+        "approved_opal_sha256": "aa348e6e9672ef1061b45cc775b0aee4c6125f14bb4f2664447d3b91421bd856",
+        "window": {
+          "start_utc": "2026-09-08T21:10:00Z",
+          "end_utc": "2026-09-15T21:10:00Z"
+        },
+        "approval": "approved 2026-10-09"
+      },
+      "route_id": "baseline_7d"
+    }
+  ],
+  "reconciliation_contract": {
+    "same_window_and_opal": true
+  },
+  "site_scope": {}
+}
