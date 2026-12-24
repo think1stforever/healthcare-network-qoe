@@ -1,0 +1,68 @@
+filter DATASTREAM_TOKEN_ID = ${token_id_literal}
+
+make_col environment:string(EXTRA.environment), route:string(EXTRA.route)
+filter environment = "dev" and route = "component_score"
+
+make_col
+  schema_version:int64(EXTRA.schema_version),
+  origin:string(EXTRA.origin),
+  tick_end_utc:parse_isotime(string(EXTRA.tick_end_utc)),
+  logical_key_json:string(EXTRA.logical_key),
+  context_incident_id:string(EXTRA.context.incident_id),
+  context_definition_version:string(EXTRA.context.definition_version),
+  context_parameter_version:string(EXTRA.context.parameter_version),
+  context_input_context_hash:string(EXTRA.context.input_context_hash),
+  score_value:float64(EXTRA.values.score_value),
+  component_state:string(EXTRA.values.component_state),
+  provenance:string(EXTRA.values.provenance),
+  age_s:int64(EXTRA.values.age_s),
+  expected_interval_s:int64(EXTRA.values.expected_interval_s),
+  max_age_s:int64(EXTRA.values.max_age_s),
+  confidence:float64(EXTRA.values.confidence),
+  reason_code:string(EXTRA.values.reason_code),
+  source_layer:string(EXTRA.values.source_layer),
+  freshness_state:string(EXTRA.values.freshness_state),
+  freshness_basis:string(EXTRA.values.freshness_basis),
+  age_is_upper_bound:bool(EXTRA.values.age_is_upper_bound),
+  parameter_status:string(EXTRA.values.parameter_status),
+  weight_profile:string(EXTRA.values.weight_profile),
+  join_method:string(EXTRA.values.join_method),
+  join_confidence:float64(EXTRA.values.join_confidence),
+  attribution_scope:string(EXTRA.values.attribution_scope),
+  event_id:string(EXTRA.event_id),
+  payload_hash:string(EXTRA.payload_hash)
+
+make_event tick_end_utc
+set_timestamp options(max_time_diff:1h), tick_end_utc
+dedup event_id, payload_hash
+
+pick_col
+  tick_end_utc,
+  schema_version,
+  origin,
+  environment,
+  route,
+  logical_key_json,
+  context_incident_id,
+  context_definition_version,
+  context_parameter_version,
+  context_input_context_hash,
+  score_value,
+  component_state,
+  provenance,
+  age_s,
+  expected_interval_s,
+  max_age_s,
+  confidence,
+  reason_code,
+  source_layer,
+  freshness_state,
+  freshness_basis,
+  age_is_upper_bound,
+  parameter_status,
+  weight_profile,
+  join_method,
+  join_confidence,
+  attribution_scope,
+  event_id,
+  payload_hash

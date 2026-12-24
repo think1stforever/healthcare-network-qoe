@@ -1,0 +1,71 @@
+<!-- Illustrative template — customize thresholds, groups, and filters for your environment. -->
+
+# platform-correlation-relay-site-alert: investigate one Observe Correlation Relay alert
+
+Use this skill when the user opens an alert of one of these monitors and asks why it fired: `Platform/ControlUp Service Failure Trend`, `Platform/ControlUp Site Failure Trend`, `Platform/ControlUp Region Failure Trend`, `Platform/ControlUp Service Slow Response Trend`, `Platform/Wireless Site Missing or Low Volume`, `Platform/Wireless Site Count Changed`, `Platform/SD-WAN Link Flapping` or `Platform/SD-WAN Site Link Quality Trend`. These monitors are in shadow. A detection is not an incident: do not create or suggest a ServiceNow incident. Read only.
+
+## Step 0: Alert inputs
+
+Take from the alert: the monitor name, the alarm start time (UTC) and the group values: `sub_type`, `service_id`, `service_name`, `hive_type`, `site_code` and `region` for the ControlUp monitors; `entity` (the site_code), `context` and `problem` for the Wireless site monitor. Replace `<SUB_TYPE>`, `<SERVICE_ID>`, `<HIVE_TYPE>`, `<SITE_CODE>` and `<REGION>` with these values. Use a window from 8 hours before the alarm start to now (at most 24 hours), except in step 1.
+
+**Fleet alarm:** when a group value is `FLEET` (and `service_id` is `0`), 10 or more groups of one `sub_type` (and `hive_type` for a service alert) fired in the same monitor run, and the alarm value is the number of groups. Never filter on `FLEET` or `0`. Skip step 1. In step 2 use only `sub_type` (and `hive_type`), and list the groups (services, sites or regions) at or above 25% failures; that list is the fleet. A fleet is usually one shared cause: the provider or the service, or the network of the ControlUp hives. ControlUp results arrive about 70 minutes after the test time, so the newest 2 buckets can be incomplete.
+
+## Step 1: Rule numbers (ControlUp monitors only; the 8 hours before the alarm)
+
+Dataset ${datasets.controlup_test_30m.name} (${datasets.controlup_test_30m.id}), one row for each 30-minute bucket, test type, service, hive type and site. Filter to the group of the alert (service: `sub_type`, `service_id`, `hive_type`; site: `hive_type = "custom"`, `sub_type`, `site_code`; region: `hive_type = "custom"`, `sub_type` and the sites of the region from step 3), then:
+
+```opal
+filter sub_type = "<SUB_TYPE>" and service_id = "<SERVICE_ID>" and hive_type = "<HIVE_TYPE>"
+statsby tests:sum(tests), failures:sum(failures), group_by(bucket:_c_valid_to)
+filter tests >= 6
+make_col failure_pct:100.0 * float64(failures) / float64(tests)
+sort desc(bucket)
+```
+
+The alarm summary gives the rule numbers: the latest value, the threshold, the slot p90 (the 90th percentile of the same weekday-or-weekend UTC hour over up to 90 days) and the number of slot buckets. For the failure trends the threshold is the larger of 25 and the slot p90 plus 10. For `Platform/ControlUp Service Slow Response Trend` use `p95_max:max(p95_latency_ms)` instead of the failure percent; the threshold is the larger of the floor (500 ms for `net_http`, 50 ms for `net_ping`) and 1.5 x the slot p90. Report these numbers, the last 4 bucket values and the first bucket at or above the threshold (the start). The ControlUp trends run once per hour (minute 50) and fire when 3 of the last 4 valid buckets are at or above the threshold and the newest valid bucket is one of them (two collection hours: the Prod collector sends the tests once per hour).
+
+## Step 2: Provider side or organization side (do this first)
+
+Same dataset, the same `sub_type` (and `service_id` for a service alert), the last 3 hours:
+
+```opal
+filter sub_type = "<SUB_TYPE>"
+statsby tests:sum(tests), failures:sum(failures), group_by(hive_type, site_code)
+filter tests >= 6
+make_col failure_pct:100.0 * float64(failures) / float64(tests)
+```
+
+- Cloud hives fail too, or 2 or more other sites fail: probably the provider or the service, not the site.
+- Only this site fails: probably the organization side; do step 3.
+- Cloud hives have no healthcare site. Say so.
+
+## Step 3: Site context (organization side)
+
+- Region, tier and name: ${datasets.sdwan_sites.name} (${datasets.sdwan_sites.id}), `filter site_code = "<SITE_CODE>"`, `statsby versions:count(), group_by(site_code, site_name, tier, region)`. For a region alert, `filter region = "<REGION>"` gives the sites of the region.
+- Other ControlUp tests at the site: ${datasets.controlup_test_30m.name} (${datasets.controlup_test_30m.id}), `filter site_code = "<SITE_CODE>"`, `statsby tests:sum(tests), failures:sum(failures), group_by(sub_type)`.
+- Wireless: ${datasets.wireless_site_health.name} (${datasets.wireless_site_health.id}), `filter site_code = "<SITE_CODE>"`, client health percent, AP health percent and P1 issues for the last hour.
+- SD-WAN: ${datasets.sdwan_link_score.name} (${datasets.sdwan_link_score.id}), the link QoE of the edges whose name starts with the site code, as in `platform-site-health` step 3.
+- Other alarms at the site: ${datasets.monitor_alarms.name} (${datasets.monitor_alarms.id}), the same window.
+
+## Step 3b: Circuit-flapping triage guardrails (`Platform/SD-WAN Link Flapping`)
+
+When investigating `Platform/SD-WAN Link Flapping` (group values `site_code`, `edge_name`, `link_name`, `problem`), apply all five guardrails before concluding an ISP circuit fault:
+
+1. **Fleet VCO gateway storm:** if `site_code = "FLEET"` / `problem = "fleet_vco_gateway_storm"`, or 8+ distinct sites show `vceLinkState` transitions in the same 10-minute window, classify as a shared VCO gateway reconnect storm rather than individual site circuit failures.
+2. **DMPO masking vs QoE impact:** SD-WAN DMPO can steer traffic onto a healthy secondary circuit so site QoE stays green (`>= 8.5`) while a wired primary link flaps (`transitions_60m >= 4`, `down_60m >= 2`). Report both the per-link transition count and whether site QoE / ControlUp / Teams showed user-visible impact.
+3. **Maintenance, CHG, ADO decom, and exclusion caveat:** Observe does not hold ServiceNow CHG records, ADO decom/turnup stories, or circuit exclusions. Explicitly state that ServiceNow CHG, ADO decom/cutover status, and CTS circuit exclusions were not verified in Observe and must be checked before carrier escalation.
+4. **Standby cellular vs wired primary:** confirm the flapping link is an active wired primary circuit (DIA/MPLS/broadband) and not a standby, cellular, FirstNet, Starlink, or `LAB*` link.
+5. **Single-circuit vs site-wide:** check whether other links on the same edge or other edges at the same `site_code` transitioned at the same timestamps to separate a single-carrier circuit flap from an edge reboot or site power event.
+
+## Step 4: Answer
+
+Start with one line: provider or service side, healthcare site side, data gap, or not clear. Then give a timeline (UTC and Pacific) and one next check for Network Operations. Then the evidence contract of the glossary.
+
+## Rules for this skill
+
+- No personal data from `MS Teams/Call Records`: use it only for call counts by site and grade, never names (glossary rule). The main MS Teams signal here is the ControlUp MS Teams test.
+- Do not show user names, user IDs, caller names, IP addresses or MAC addresses.
+- Keep each query to 24 hours or less, except step 1.
+- If a query returns no rows or "not allowed", name the dataset that you could not read. Do not guess.
+
+${glossary}

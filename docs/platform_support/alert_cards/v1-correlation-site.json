@@ -1,0 +1,99 @@
+{
+  "type": "AdaptiveCard",
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "version": "1.4",
+  "msteams": {
+    "width": "Full"
+  },
+  "body": [
+    {
+      "type": "Container",
+      "bleed": true,
+      "style": "warning",
+      "items": [
+        {
+          "type": "TextBlock",
+          "size": "Small",
+          "weight": "Bolder",
+          "text": "ALERT · MEDIUM"
+        },
+        {
+          "type": "TextBlock",
+          "size": "Medium",
+          "weight": "Bolder",
+          "wrap": true,
+          "text": "[Shadow test] Incoming Mail Scout - Primary (mail, custom hives) failures at MHCLIN2"
+        }
+      ]
+    },
+    {
+      "type": "TextBlock",
+      "wrap": true,
+      "size": "Small",
+      "text": "Requested by: Shadow test card. Not an incident. No ServiceNow."
+    },
+    {
+      "type": "FactSet",
+      "facts": [
+        {
+          "title": "Severity",
+          "value": "MEDIUM"
+        },
+        {
+          "title": "Platform",
+          "value": "ControlUp"
+        },
+        {
+          "title": "Status",
+          "value": "open"
+        },
+        {
+          "title": "Site",
+          "value": "MHCLIN2"
+        },
+        {
+          "title": "Region",
+          "value": "none (site not in SDWAN/Sites)"
+        },
+        {
+          "title": "Anomaly",
+          "value": "ControlUp mail test failure %: 3 of the last 3 valid 30-min buckets at or above 25.0%"
+        },
+        {
+          "title": "Baseline",
+          "value": "7-day median 0.0%; threshold 25.0% (336 history buckets)"
+        },
+        {
+          "title": "Current value",
+          "value": "100.0% (latest valid 30-min bucket); since 2025-01-12 17:30Z (1 h 50 min)"
+        },
+        {
+          "title": "Correlated at this site",
+          "value": "MHCLIN2: ControlUp ms_teams 0.0% (0/17), net_ping 0.2% (5/2025); Wireless no Wireless rows; SD-WAN no SD-WAN edge"
+        },
+        {
+          "title": "SD-WAN worst link and Teams calls",
+          "value": "MHCLIN2: worst link no counted SD-WAN link; Teams no calls"
+        },
+        {
+          "title": "Same service elsewhere",
+          "value": "custom hives 94.1% (32/34)"
+        }
+      ]
+    },
+    {
+      "type": "TextBlock",
+      "wrap": true,
+      "isSubtle": true,
+      "size": "Small",
+      "text": "Source: observe-correlation-relay · 2025-01-12 18:42 UTC · Template v1"
+    }
+  ],
+  "actions": [
+    {
+      "type": "Action.OpenUrl",
+      "title": "Source",
+      "url": "https://000000000000.observeinc.com/workspace/40000001/threshold-monitor/41000114"
+    }
+  ]
+}

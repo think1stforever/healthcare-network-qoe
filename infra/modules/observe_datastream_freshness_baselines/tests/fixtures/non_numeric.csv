@@ -1,0 +1,2 @@
+datastream,team,expected_cadence_minutes,max_lag_minutes,min_volume_percent,max_volume_percent
+Voice,voice,five,30,50,200

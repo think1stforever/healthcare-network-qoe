@@ -1,0 +1,762 @@
+{
+  "version": "qoe-sample-features-v1",
+  "feature_version": "qoe-feat-v1",
+  "incident_id": "INC0010001",
+  "timezone": "UTC",
+  "window_semantics": "[start_utc,end_utc)",
+  "source_identity_fields": [
+    "source_dataset_id",
+    "route_id",
+    "scope_kind",
+    "scope_version",
+    "scope_hash",
+    "context_hash"
+  ],
+  "routes": [
+    {
+      "route_id": "sdwan_edge_heartbeat_5m",
+      "feature_name": "sdwan_edge_heartbeat_5m",
+      "target_table": "QOE_FEAT_SDWAN_EDGE_HEARTBEAT_5M",
+      "opal_file": "routes/opal/sdwan_edge_heartbeat_5m_v1.opal",
+      "opal_sha256": "53b7343b003ce7e5ba90f7d89218c6f0a0a4444cefa7dbfc92280831be626d5f",
+      "source_execution_mode": "combined",
+      "source_inputs": [
+        {
+          "input_name": "src",
+          "dataset_id": "41000001",
+          "route_id": "41000001",
+          "scope_kind": "site_scoped",
+          "scope_version": "sample-site-scope-v2",
+          "scope_hash": "4a55a254cdadb80dd19ac17e7362fc64a17b486f7f376c74fb91b71e1696994f",
+          "scope_filter_opal": "filter starts_with(string(labels.edge_name), \"MEHOSP1\") or starts_with(string(labels.edge_name), \"MECLIN1\") or starts_with(string(labels.edge_name), \"MEHOSP2\") or starts_with(string(labels.edge_name), \"MEHOSP3\") or starts_with(string(labels.edge_name), \"MECLIN2\") or starts_with(string(labels.edge_name), \"MEOFFC1\") or starts_with(string(labels.edge_name), \"MECLIN3\") or starts_with(string(labels.edge_name), \"MECLIN4\") or starts_with(string(labels.edge_name), \"MECLIN5\") or starts_with(string(labels.edge_name), \"MECLIN6\") or starts_with(string(labels.edge_name), \"MECLIN7\")",
+          "source_manifest_version": "qoe-sample-features-v1"
+        },
+        {
+          "input_name": "reg",
+          "dataset_id": "41000002",
+          "route_id": "41000002",
+          "scope_kind": "as_of_reference",
+          "scope_version": "sample-edge-crosswalk-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        },
+        {
+          "input_name": "scout_sites",
+          "dataset_id": "41000018",
+          "route_id": "41000018",
+          "scope_kind": "as_of_reference",
+          "scope_version": "sample-edge-crosswalk-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        }
+      ],
+      "request_window": {
+        "start_utc": "2026-09-14T21:15:00Z",
+        "end_utc": "2026-09-16T04:15:00Z"
+      },
+      "feature_window": {
+        "start_utc": "2026-09-15T21:15:00Z",
+        "end_utc": "2026-09-16T04:15:00Z"
+      },
+      "replay_modes": [
+        "as_known",
+        "as_of_event"
+      ],
+      "grain_fields": [
+        "edge_id"
+      ],
+      "output_fields": [
+        "edge_id",
+        "site_code",
+        "state_prefix",
+        "bucket_start_utc",
+        "bucket_end_utc",
+        "tick_end_utc",
+        "replay_mode",
+        "arrival_cutoff_utc",
+        "last_success_ts_utc",
+        "age_s",
+        "n_success_polls",
+        "n_null_placeholder_rows",
+        "latest_poll_outcome",
+        "reference_as_of_utc",
+        "reference_policy"
+      ],
+      "key_spec": {
+        "edge": {
+          "source_field": "edge_key_material",
+          "identity_field": "edge_id",
+          "canonicalization": "logical_id"
+        }
+      },
+      "unit_map_version": "qoe-sdwan-units-v1",
+      "site_reference": {
+        "site_source": {
+          "input_name": "sites",
+          "dataset_id": "41000006",
+          "route_id": "41000006",
+          "scope_kind": "reference_history",
+          "scope_version": "d7-sites-per-code-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        },
+        "site_opal_file": "routes/opal/sdwan_sites_reference_5m_v1.opal",
+        "site_opal_sha256": "b52dc5927617cf47b25a6799d5e9ffd511b6a7020ce08fbd08c889f63508a96a",
+        "history_source": {
+          "input_name": "reg_history",
+          "dataset_id": "41000002",
+          "route_id": "41000002",
+          "scope_kind": "reference_history",
+          "scope_version": "d7-edge-name-stability-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        },
+        "history_opal_file": "routes/opal/sdwan_edge_registry_history_5m_v1.opal",
+        "history_opal_sha256": "b36dafb5dd9ae95ab50fce461be1d8b1078de6c80ccbd2ba237e948e06c2d86d",
+        "fallback_search_window": {
+          "start_utc": "2026-09-20T20:00:00Z",
+          "end_utc": "2026-10-14T19:00:00Z"
+        },
+        "reference_policy": "earliest_available_post_incident"
+      }
+    },
+    {
+      "route_id": "sdwan_link_5m",
+      "feature_name": "sdwan_link_5m",
+      "target_table": "QOE_FEAT_SDWAN_LINK_5M",
+      "opal_file": "routes/opal/sdwan_link_5m_v3.opal",
+      "opal_sha256": "32830fd1f15469869e3a741e0a849ff20e4c408e36c12f2abfa860a27540e233",
+      "source_execution_mode": "combined",
+      "source_inputs": [
+        {
+          "input_name": "src",
+          "dataset_id": "41000001",
+          "route_id": "41000001",
+          "scope_kind": "site_scoped",
+          "scope_version": "sample-site-scope-v2",
+          "scope_hash": "4a55a254cdadb80dd19ac17e7362fc64a17b486f7f376c74fb91b71e1696994f",
+          "scope_filter_opal": "filter starts_with(string(labels.edge_name), \"MEHOSP1\") or starts_with(string(labels.edge_name), \"MECLIN1\") or starts_with(string(labels.edge_name), \"MEHOSP2\") or starts_with(string(labels.edge_name), \"MEHOSP3\") or starts_with(string(labels.edge_name), \"MECLIN2\") or starts_with(string(labels.edge_name), \"MEOFFC1\") or starts_with(string(labels.edge_name), \"MECLIN3\") or starts_with(string(labels.edge_name), \"MECLIN4\") or starts_with(string(labels.edge_name), \"MECLIN5\") or starts_with(string(labels.edge_name), \"MECLIN6\") or starts_with(string(labels.edge_name), \"MECLIN7\")",
+          "source_manifest_version": "qoe-sample-features-v1"
+        },
+        {
+          "input_name": "reg",
+          "dataset_id": "41000002",
+          "route_id": "41000002",
+          "scope_kind": "as_of_reference",
+          "scope_version": "sample-edge-crosswalk-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        },
+        {
+          "input_name": "scout_sites",
+          "dataset_id": "41000018",
+          "route_id": "41000018",
+          "scope_kind": "as_of_reference",
+          "scope_version": "sample-edge-crosswalk-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        }
+      ],
+      "request_window": {
+        "start_utc": "2026-09-14T21:15:00Z",
+        "end_utc": "2026-09-16T04:15:00Z"
+      },
+      "feature_window": {
+        "start_utc": "2026-09-15T21:15:00Z",
+        "end_utc": "2026-09-16T04:15:00Z"
+      },
+      "replay_modes": [
+        "as_known",
+        "as_of_event"
+      ],
+      "grain_fields": [
+        "edge_id",
+        "link_id"
+      ],
+      "output_fields": [
+        "edge_id",
+        "link_id",
+        "site_code",
+        "bucket_start_utc",
+        "bucket_end_utc",
+        "tick_end_utc",
+        "replay_mode",
+        "arrival_cutoff_utc",
+        "link_up",
+        "link_silent",
+        "n_link_success_polls",
+        "loss_p50_pct",
+        "loss_p95_pct",
+        "loss_max_pct",
+        "loss_pkts_p50",
+        "loss_pkts_p95",
+        "loss_pkts_max",
+        "latency_p50_ms",
+        "latency_p95_ms",
+        "latency_max_ms",
+        "jitter_p50_ms",
+        "jitter_p95_ms",
+        "jitter_max_ms",
+        "n_loss_samples",
+        "n_latency_samples",
+        "n_jitter_samples",
+        "reference_as_of_utc",
+        "reference_policy"
+      ],
+      "key_spec": {
+        "edge": {
+          "source_field": "edge_key_material",
+          "identity_field": "edge_id",
+          "canonicalization": "logical_id"
+        },
+        "link": {
+          "source_fields": [
+            "edge_key_material",
+            "link_name_material"
+          ],
+          "identity_field": "link_id",
+          "canonicalization": "logical_id|vceLinkName"
+        }
+      },
+      "unit_map_version": "qoe-sdwan-units-v1",
+      "site_reference": {
+        "site_source": {
+          "input_name": "sites",
+          "dataset_id": "41000006",
+          "route_id": "41000006",
+          "scope_kind": "reference_history",
+          "scope_version": "d7-sites-per-code-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        },
+        "site_opal_file": "routes/opal/sdwan_sites_reference_5m_v1.opal",
+        "site_opal_sha256": "b52dc5927617cf47b25a6799d5e9ffd511b6a7020ce08fbd08c889f63508a96a",
+        "history_source": {
+          "input_name": "reg_history",
+          "dataset_id": "41000002",
+          "route_id": "41000002",
+          "scope_kind": "reference_history",
+          "scope_version": "d7-edge-name-stability-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        },
+        "history_opal_file": "routes/opal/sdwan_edge_registry_history_5m_v1.opal",
+        "history_opal_sha256": "b36dafb5dd9ae95ab50fce461be1d8b1078de6c80ccbd2ba237e948e06c2d86d",
+        "fallback_search_window": {
+          "start_utc": "2026-09-20T20:00:00Z",
+          "end_utc": "2026-10-14T19:00:00Z"
+        },
+        "reference_policy": "earliest_available_post_incident"
+      }
+    },
+    {
+      "route_id": "sdwan_path_5m",
+      "feature_name": "sdwan_path_5m",
+      "target_table": "QOE_FEAT_SDWAN_PATH_5M",
+      "opal_file": "routes/opal/sdwan_path_5m_v3.opal",
+      "opal_sha256": "13a00228ec1254b52b5a01cba9535451914a976ac643ded971ad45f8acff0904",
+      "source_execution_mode": "combined",
+      "source_inputs": [
+        {
+          "input_name": "src",
+          "dataset_id": "41000001",
+          "route_id": "41000001",
+          "scope_kind": "site_scoped",
+          "scope_version": "sample-site-scope-v2",
+          "scope_hash": "4a55a254cdadb80dd19ac17e7362fc64a17b486f7f376c74fb91b71e1696994f",
+          "scope_filter_opal": "filter starts_with(string(labels.edge_name), \"MEHOSP1\") or starts_with(string(labels.edge_name), \"MECLIN1\") or starts_with(string(labels.edge_name), \"MEHOSP2\") or starts_with(string(labels.edge_name), \"MEHOSP3\") or starts_with(string(labels.edge_name), \"MECLIN2\") or starts_with(string(labels.edge_name), \"MEOFFC1\") or starts_with(string(labels.edge_name), \"MECLIN3\") or starts_with(string(labels.edge_name), \"MECLIN4\") or starts_with(string(labels.edge_name), \"MECLIN5\") or starts_with(string(labels.edge_name), \"MECLIN6\") or starts_with(string(labels.edge_name), \"MECLIN7\")",
+          "source_manifest_version": "qoe-sample-features-v1"
+        },
+        {
+          "input_name": "reg",
+          "dataset_id": "41000002",
+          "route_id": "41000002",
+          "scope_kind": "as_of_reference",
+          "scope_version": "sample-edge-crosswalk-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        },
+        {
+          "input_name": "scout_sites",
+          "dataset_id": "41000018",
+          "route_id": "41000018",
+          "scope_kind": "as_of_reference",
+          "scope_version": "sample-edge-crosswalk-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        }
+      ],
+      "request_window": {
+        "start_utc": "2026-09-15T20:45:00Z",
+        "end_utc": "2026-09-16T04:15:00Z"
+      },
+      "feature_window": {
+        "start_utc": "2026-09-15T20:45:00Z",
+        "end_utc": "2026-09-16T04:15:00Z"
+      },
+      "replay_modes": [
+        "as_known",
+        "as_of_event"
+      ],
+      "grain_fields": [
+        "edge_id",
+        "path_id"
+      ],
+      "output_fields": [
+        "edge_id",
+        "path_id",
+        "site_code",
+        "bucket_start_utc",
+        "bucket_end_utc",
+        "tick_end_utc",
+        "replay_mode",
+        "arrival_cutoff_utc",
+        "rx_latency_p50_ms",
+        "rx_latency_p95_ms",
+        "rx_latency_max_ms",
+        "n_rx_latency_samples",
+        "rx_latency_value_present",
+        "rx_latency_latest_value_ts_utc",
+        "rx_latency_age_s",
+        "rx_loss_p50_pct",
+        "rx_loss_p95_pct",
+        "rx_loss_max_pct",
+        "rx_loss_pkts_p50",
+        "rx_loss_pkts_p95",
+        "rx_loss_pkts_max",
+        "n_rx_loss_samples",
+        "rx_loss_value_present",
+        "rx_loss_latest_value_ts_utc",
+        "rx_loss_age_s",
+        "rx_jitter_p50_ms",
+        "rx_jitter_p95_ms",
+        "rx_jitter_max_ms",
+        "n_rx_jitter_samples",
+        "rx_jitter_value_present",
+        "rx_jitter_latest_value_ts_utc",
+        "rx_jitter_age_s",
+        "tx_latency_p50_ms",
+        "tx_latency_p95_ms",
+        "tx_latency_max_ms",
+        "n_tx_latency_samples",
+        "tx_latency_value_present",
+        "tx_latency_latest_value_ts_utc",
+        "tx_latency_age_s",
+        "tx_loss_p50_pct",
+        "tx_loss_p95_pct",
+        "tx_loss_max_pct",
+        "tx_loss_pkts_p50",
+        "tx_loss_pkts_p95",
+        "tx_loss_pkts_max",
+        "n_tx_loss_samples",
+        "tx_loss_value_present",
+        "tx_loss_latest_value_ts_utc",
+        "tx_loss_age_s",
+        "tx_jitter_p50_ms",
+        "tx_jitter_p95_ms",
+        "tx_jitter_max_ms",
+        "n_tx_jitter_samples",
+        "tx_jitter_value_present",
+        "tx_jitter_latest_value_ts_utc",
+        "tx_jitter_age_s",
+        "reference_as_of_utc",
+        "reference_policy"
+      ],
+      "key_spec": {
+        "edge": {
+          "source_field": "edge_key_material",
+          "identity_field": "edge_id",
+          "canonicalization": "logical_id"
+        },
+        "path": {
+          "source_fields": [
+            "edge_key_material",
+            "path_peer_material"
+          ],
+          "identity_field": "path_id",
+          "canonicalization": "logical_id|normalize_peer"
+        }
+      },
+      "unit_map_version": "qoe-sdwan-units-v1",
+      "site_reference": {
+        "site_source": {
+          "input_name": "sites",
+          "dataset_id": "41000006",
+          "route_id": "41000006",
+          "scope_kind": "reference_history",
+          "scope_version": "d7-sites-per-code-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        },
+        "site_opal_file": "routes/opal/sdwan_sites_reference_5m_v1.opal",
+        "site_opal_sha256": "b52dc5927617cf47b25a6799d5e9ffd511b6a7020ce08fbd08c889f63508a96a",
+        "history_source": {
+          "input_name": "reg_history",
+          "dataset_id": "41000002",
+          "route_id": "41000002",
+          "scope_kind": "reference_history",
+          "scope_version": "d7-edge-name-stability-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        },
+        "history_opal_file": "routes/opal/sdwan_edge_registry_history_5m_v1.opal",
+        "history_opal_sha256": "b36dafb5dd9ae95ab50fce461be1d8b1078de6c80ccbd2ba237e948e06c2d86d",
+        "fallback_search_window": {
+          "start_utc": "2026-09-20T20:00:00Z",
+          "end_utc": "2026-10-14T19:00:00Z"
+        },
+        "reference_policy": "earliest_available_post_incident"
+      }
+    },
+    {
+      "route_id": "wireless_site_5m",
+      "feature_name": "wireless_site_5m",
+      "target_table": "QOE_FEAT_WIRELESS_SITE_5M",
+      "opal_file": "routes/opal/wireless_site_5m_v1.opal",
+      "opal_sha256": "f6fe81b78091a7587255c2057dc0b255c369a9e6315848e5e82d5d0534064656",
+      "source_execution_mode": "combined",
+      "source_inputs": [
+        {
+          "input_name": "src",
+          "dataset_id": "41000003",
+          "route_id": "41000003",
+          "scope_kind": "site_scoped",
+          "scope_version": "sample-site-scope-v2",
+          "scope_hash": "4b7b77515ab9d1a328769e8eda1a31739811b744427ae8738d898fe15b046e9f",
+          "scope_filter_opal": "filter site_code = \"MECLIN8\" or site_code = \"MECLIN9\" or site_code = \"MECLN10\" or site_code = \"MECLN11\" or site_code = \"MECLN12\" or site_code = \"MECLN13\" or site_code = \"MEHOSP1\" or site_code = \"MECLIN1\" or site_code = \"MEDIAG1\" or site_code = \"MEDIAG2\" or site_code = \"MECLN14\" or site_code = \"MEHOSP2\" or site_code = \"MECLN15\" or site_code = \"MEHOSP3\" or site_code = \"MECLIN2\" or site_code = \"MEOFFC1\" or site_code = \"MECLIN3\" or site_code = \"MECLIN4\" or site_code = \"MECLIN5\" or site_code = \"MECLIN6\" or site_code = \"MECLIN7\"",
+          "source_manifest_version": "qoe-sample-features-v1"
+        }
+      ],
+      "request_window": {
+        "start_utc": "2026-09-15T21:15:00Z",
+        "end_utc": "2026-09-16T04:15:00Z"
+      },
+      "feature_window": {
+        "start_utc": "2026-09-15T21:15:00Z",
+        "end_utc": "2026-09-16T04:15:00Z"
+      },
+      "replay_modes": [
+        "as_of_event"
+      ],
+      "grain_fields": [
+        "site_code"
+      ],
+      "output_fields": [
+        "site_code",
+        "bucket_start_utc",
+        "bucket_end_utc",
+        "tick_end_utc",
+        "replay_mode",
+        "arrival_cutoff_utc",
+        "n_site_samples",
+        "ap_device_count",
+        "ap_device_good_health_count",
+        "client_count",
+        "client_health_good_count",
+        "client_health_pct",
+        "wireless_client_count",
+        "wireless_client_good_health_count",
+        "wireless_client_health_pct",
+        "client_data_usage_bytes",
+        "issue_count",
+        "p1_issue_count",
+        "p2_issue_count",
+        "network_device_count",
+        "network_device_good_health_count"
+      ],
+      "key_spec": {},
+      "unit_map_version": null
+    },
+    {
+      "route_id": "controlup_test_5m",
+      "feature_name": "controlup_test_5m",
+      "target_table": "QOE_FEAT_CONTROLUP_TEST_5M",
+      "opal_file": "routes/opal/controlup_test_5m_v1.opal",
+      "opal_sha256": "baed3cb3d89ec6c7797bcceed03763d6c4d9c87b61aa86b2782ea135b505cfda",
+      "source_execution_mode": "per_source",
+      "source_inputs": [
+        {
+          "input_name": "src",
+          "dataset_id": "41000020",
+          "route_id": "41000020",
+          "scope_kind": "approved_projection",
+          "scope_version": "sample-controlup-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        },
+        {
+          "input_name": "src",
+          "dataset_id": "41000021",
+          "route_id": "41000021",
+          "scope_kind": "approved_projection",
+          "scope_version": "sample-controlup-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        }
+      ],
+      "request_window": {
+        "start_utc": "2026-09-15T20:45:00Z",
+        "end_utc": "2026-09-16T04:15:00Z"
+      },
+      "feature_window": {
+        "start_utc": "2026-09-15T21:15:00Z",
+        "end_utc": "2026-09-16T04:15:00Z"
+      },
+      "replay_modes": [
+        "as_known",
+        "as_of_event"
+      ],
+      "grain_fields": [
+        "scout_id",
+        "sub_type",
+        "site_code"
+      ],
+      "output_fields": [
+        "scout_id",
+        "sub_type",
+        "site_code",
+        "bucket_start_utc",
+        "bucket_end_utc",
+        "tick_end_utc",
+        "replay_mode",
+        "arrival_cutoff_utc",
+        "n_success",
+        "n_fail",
+        "n_other",
+        "n_duration_samples",
+        "duration_p50_ms",
+        "duration_p95_ms",
+        "last_test_time_utc",
+        "last_collected_at_utc",
+        "login_duration_p50_ms",
+        "login_duration_p95_ms",
+        "query_duration_p50_ms",
+        "query_duration_p95_ms"
+      ],
+      "key_spec": {
+        "scout": {
+          "source_field": "scout_key_material",
+          "identity_field": "scout_id",
+          "canonicalization": "scout_id",
+          "dimensions": [
+            "sub_type",
+            "site_code"
+          ]
+        }
+      },
+      "unit_map_version": null,
+      "supporting_inputs": [
+        {
+          "input_name": "hive",
+          "dataset_id": "41000019",
+          "route_id": "41000019",
+          "scope_kind": "reference",
+          "scope_version": "controlup-site-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        },
+        {
+          "input_name": "scout_site",
+          "dataset_id": "41000018",
+          "route_id": "41000018",
+          "scope_kind": "reference",
+          "scope_version": "controlup-site-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        }
+      ]
+    },
+    {
+      "route_id": "qoe_collector_guard_5m",
+      "feature_name": "qoe_collector_guard_5m",
+      "target_table": "QOE_FEAT_COLLECTOR_GUARD_5M",
+      "opal_file": "routes/opal/qoe_collector_guard_5m_v1.opal",
+      "opal_sha256": "69b1cd9731f91fb04e367c5f00140cc25944148f0a08caa845f45e1dacfe97a9",
+      "source_execution_mode": "combined",
+      "source_inputs": [
+        {
+          "input_name": "raw",
+          "dataset_id": "41000001",
+          "route_id": "41000001",
+          "scope_kind": "full_fleet",
+          "scope_version": "sample-full-fleet-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        },
+        {
+          "input_name": "wireless",
+          "dataset_id": "41000003",
+          "route_id": "41000003",
+          "scope_kind": "full_fleet",
+          "scope_version": "sample-full-fleet-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        }
+      ],
+      "request_window": {
+        "start_utc": "2026-09-14T21:15:00Z",
+        "end_utc": "2026-09-16T04:15:00Z"
+      },
+      "feature_window": {
+        "start_utc": "2026-09-15T21:15:00Z",
+        "end_utc": "2026-09-16T04:15:00Z"
+      },
+      "replay_modes": [
+        "as_known",
+        "as_of_event"
+      ],
+      "grain_fields": [
+        "source_family"
+      ],
+      "output_fields": [
+        "source_family",
+        "bucket_start_utc",
+        "bucket_end_utc",
+        "tick_end_utc",
+        "replay_mode",
+        "arrival_cutoff_utc",
+        "reporters_24h",
+        "stale_count",
+        "stale_share",
+        "largest_prefix_stale_share",
+        "stale_prefix_count",
+        "prefix_counts",
+        "unresolved_prefix_stale_count"
+      ],
+      "key_spec": {},
+      "unit_map_version": null
+    },
+    {
+      "route_id": "sdwan_edge_quality_5m",
+      "feature_name": "sdwan_edge_quality_5m",
+      "target_table": "QOE_FEAT_SDWAN_EDGE_QUALITY_5M",
+      "opal_file": "routes/opal/sdwan_edge_quality_5m_v2.opal",
+      "opal_sha256": "53bc15fb79b0f909fbaea51bdf76277d3d25371b48ad005e9ad10f08ce7a5312",
+      "source_execution_mode": "combined",
+      "source_inputs": [
+        {
+          "input_name": "src",
+          "dataset_id": "41000001",
+          "route_id": "41000001",
+          "scope_kind": "site_scoped",
+          "scope_version": "sample-site-scope-v2",
+          "scope_hash": "4a55a254cdadb80dd19ac17e7362fc64a17b486f7f376c74fb91b71e1696994f",
+          "scope_filter_opal": "filter starts_with(string(labels.edge_name), \"MEHOSP1\") or starts_with(string(labels.edge_name), \"MECLIN1\") or starts_with(string(labels.edge_name), \"MEHOSP2\") or starts_with(string(labels.edge_name), \"MEHOSP3\") or starts_with(string(labels.edge_name), \"MECLIN2\") or starts_with(string(labels.edge_name), \"MEOFFC1\") or starts_with(string(labels.edge_name), \"MECLIN3\") or starts_with(string(labels.edge_name), \"MECLIN4\") or starts_with(string(labels.edge_name), \"MECLIN5\") or starts_with(string(labels.edge_name), \"MECLIN6\") or starts_with(string(labels.edge_name), \"MECLIN7\")",
+          "source_manifest_version": "qoe-sample-features-v1"
+        },
+        {
+          "input_name": "reg",
+          "dataset_id": "41000002",
+          "route_id": "41000002",
+          "scope_kind": "as_of_reference",
+          "scope_version": "sample-edge-crosswalk-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        },
+        {
+          "input_name": "scout_sites",
+          "dataset_id": "41000018",
+          "route_id": "41000018",
+          "scope_kind": "as_of_reference",
+          "scope_version": "sample-edge-crosswalk-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        }
+      ],
+      "request_window": {
+        "start_utc": "2026-09-15T20:45:00Z",
+        "end_utc": "2026-09-16T04:15:00Z"
+      },
+      "feature_window": {
+        "start_utc": "2026-09-15T20:45:00Z",
+        "end_utc": "2026-09-16T04:15:00Z"
+      },
+      "replay_modes": [
+        "as_known",
+        "as_of_event"
+      ],
+      "grain_fields": [
+        "edge_id",
+        "direction"
+      ],
+      "output_fields": [
+        "edge_id",
+        "site_code",
+        "state_prefix",
+        "direction",
+        "bucket_start_utc",
+        "bucket_end_utc",
+        "tick_end_utc",
+        "replay_mode",
+        "arrival_cutoff_utc",
+        "avg_latency_ms",
+        "n_latency_samples",
+        "avg_jitter_ms",
+        "n_jitter_samples",
+        "lost_pkts_sum",
+        "n_loss_samples",
+        "reference_as_of_utc",
+        "reference_policy"
+      ],
+      "key_spec": {
+        "edge": {
+          "source_field": "edge_key_material",
+          "identity_field": "edge_id",
+          "canonicalization": "logical_id"
+        }
+      },
+      "unit_map_version": "qoe-sdwan-units-v1",
+      "site_reference": {
+        "site_source": {
+          "input_name": "sites",
+          "dataset_id": "41000006",
+          "route_id": "41000006",
+          "scope_kind": "reference_history",
+          "scope_version": "d7-sites-per-code-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        },
+        "site_opal_file": "routes/opal/sdwan_sites_reference_5m_v1.opal",
+        "site_opal_sha256": "b52dc5927617cf47b25a6799d5e9ffd511b6a7020ce08fbd08c889f63508a96a",
+        "history_source": {
+          "input_name": "reg_history",
+          "dataset_id": "41000002",
+          "route_id": "41000002",
+          "scope_kind": "reference_history",
+          "scope_version": "d7-edge-name-stability-v1",
+          "scope_hash": "",
+          "scope_filter_opal": "",
+          "source_manifest_version": "qoe-sample-features-v1"
+        },
+        "history_opal_file": "routes/opal/sdwan_edge_registry_history_5m_v1.opal",
+        "history_opal_sha256": "b36dafb5dd9ae95ab50fce461be1d8b1078de6c80ccbd2ba237e948e06c2d86d",
+        "fallback_search_window": {
+          "start_utc": "2026-09-20T20:00:00Z",
+          "end_utc": "2026-10-14T19:00:00Z"
+        },
+        "reference_policy": "earliest_available_post_incident"
+      }
+    }
+  ]
+}

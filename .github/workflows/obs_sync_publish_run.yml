@@ -1,0 +1,72 @@
+name: OBS_SYNC External Publisher Run
+
+on:
+  workflow_dispatch:
+    inputs:
+      preflight_only:
+        description: Verify read-only Snowflake UTC session, views, and ledger access without sending
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  SNOWFLAKE_ACCOUNT: ${{ vars.SNOWFLAKE_ACCOUNT }}
+  SNOWFLAKE_DATABASE: NETOPS_DB
+  SNOWFLAKE_SCHEMA: OBSERVE_SYNC
+  SNOWFLAKE_WAREHOUSE: NETOPS_WH_S
+  SNOWFLAKE_ROLE: ${{ vars.OBS_SYNC_PUBLISHER_ROLE }}
+  OBS_SYNC_HTTP_DEADLINE_SECONDS: "20"
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: snowflake-obs_sync-send
+    timeout-minutes: 4
+    concurrency:
+      group: obs_sync-publish-dev
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: "0.12.23"
+          python-version: "3.12"
+
+      - name: Validate audited OBS_SYNC runtime role
+        shell: bash
+        run: |
+          ROLE_UPPER="$(printf '%s' "${SNOWFLAKE_ROLE:-}" | tr '[:lower:]' '[:upper:]' | xargs)"
+          if [ -z "$ROLE_UPPER" ]; then
+            echo "::error::vars.OBS_SYNC_PUBLISHER_ROLE must be configured to an audited least-privilege runtime role."
+            exit 1
+          fi
+          case "$ROLE_UPPER" in
+            ACCOUNTADMIN|SECURITYADMIN|USERADMIN|SYSADMIN|NETOPS_ADMIN_ROLE|NETOPS_ENG_ROLE)
+              echo "::error::OBS_SYNC_PUBLISHER_ROLE ($ROLE_UPPER) is overprivileged; configure a dedicated audited runtime role bound to NETOPS_DB.OBS_SYNC_PUBLISHER_DR."
+              exit 1
+              ;;
+          esac
+
+      - name: Run OBS_SYNC preflight check
+        if: ${{ inputs.preflight_only == true }}
+        shell: bash
+        env:
+          SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_DDL_USERNAME_NONPROD }}
+          SNOWFLAKE_PRIVATE_KEY_PEM: ${{ secrets.SNOWFLAKE_DDL_PKEY_NONPROD }}
+        run: uv run --frozen --extra deploy python -m observe_publish.runner --preflight-only
+
+      - name: Run OBS_SYNC external publisher once
+        if: ${{ inputs.preflight_only == false }}
+        shell: bash
+        env:
+          SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_DDL_USERNAME_NONPROD }}
+          SNOWFLAKE_PRIVATE_KEY_PEM: ${{ secrets.SNOWFLAKE_DDL_PKEY_NONPROD }}
+          OBSERVE_INGEST_TOKEN: ${{ secrets.OBS_SYNC_OBSERVE_INGEST_TOKEN_DEV }}
+        run: uv run --frozen --extra deploy python -m observe_publish.runner

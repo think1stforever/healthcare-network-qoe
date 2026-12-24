@@ -1,0 +1,37 @@
+@edge_totals <- @"SDWAN_Link_30m" {
+  filter counted
+  timechart 30m, edge_tests:sum(tests), edge_failures:sum(failures), group_by(sub_type, edge_name)
+}
+@baseline_slots <- @"Baseline" {
+  filter row_key = "${key}" and slot != "*"
+}
+@baseline_groups <- @"Baseline" {
+  filter row_key = "${key}" and slot = "*"
+}
+lookup on(site_code = @"Sites".site_code), region:@"Sites".region
+make_col bucket_end:_c_valid_to, monitored:counted
+make_col value:if(tests > 0, ${value}, float64_null()), min_samples:${min_samples}, min_history_buckets:${min_history_buckets}, floor:${floor},
+  baseline_factor:float64(${baseline_factor}), delta_pct:float64(${delta_pct}), lower_is_bad:false
+make_col slot:${slot}, group_key:${group_key}
+leftjoin on(group_key = @baseline_slots.group_key and slot = @baseline_slots.slot), slot_value:@baseline_slots.baseline_value
+leftjoin on(group_key = @baseline_groups.group_key), history_text:@baseline_groups.slot_history,
+  baseline_computed_at:@baseline_groups.computed_at
+make_col history_text:if(parse_isotime(baseline_computed_at) >= bucket_end - 3d, history_text, string_null())
+leftjoin on(sub_type = @edge_totals.sub_type and edge_name = @edge_totals.edge_name), edge_tests:@edge_totals.edge_tests, edge_failures:@edge_totals.edge_failures
+make_col edge_tests:coalesce(edge_tests, 0), edge_failures:coalesce(edge_failures, 0)
+${judge}
+make_col edge_value:if(edge_tests > 0, 100.0 * float64(edge_failures) / float64(edge_tests), float64_null())
+make_col edge_bad:edge_tests >= min_samples and baseline_ready and edge_value >= threshold
+make_col state_rank:case(state = "bad", 3, state = "degraded", 2, state = "ok", 1, true, 0)
+timechart 30m, samples:max(if(sub_type = "down", 0, tests)),
+  latency_critical_samples:sum(if(sub_type = "latency", failures, 0)), jitter_critical_samples:sum(if(sub_type = "jitter", failures, 0)),
+  loss_critical_samples:sum(if(sub_type = "loss", failures, 0)), qoe_low_samples:sum(if(sub_type = "qoe", failures, 0)),
+  state_samples:sum(if(sub_type = "down", tests, 0)), down_samples:sum(if(sub_type = "down", failures, 0)),
+  latency_p95_ms:any_not_null(latency_p95_ms), jitter_avg_ms:any_not_null(jitter_avg_ms), loss_max_pct:any_not_null(loss_max_pct), link_qoe_avg:any_not_null(link_qoe_avg),
+  ${join(", ", [for sub_type in sub_types : "${sub_type}_rank:max(if(sub_type = \"${sub_type}\", state_rank, 0))"])},
+  worst_rank:max(state_rank), edge_flagged:max(if(edge_bad, 1, 0)), group_by(edge_name, link, site_code, region, link_kind, link_role, counted)
+make_col bucket_end:_c_valid_to, edge_flagged:edge_flagged = 1
+make_col ${join(", ", [for sub_type in sub_types : "${sub_type}_state:case(${sub_type}_rank = 3, \"bad\", ${sub_type}_rank = 2, \"degraded\", ${sub_type}_rank = 1, \"ok\", true, \"no_data\")"])},
+  state:case(worst_rank = 3, "bad", worst_rank = 2, "degraded", worst_rank = 1, "ok", true, "no_data")
+make_col ready_minutes:${ready_minutes}
+pick_col _c_valid_from, _c_valid_to, bucket_end, edge_name, link, site_code, region, link_kind, link_role, counted, samples, latency_critical_samples, jitter_critical_samples, loss_critical_samples, qoe_low_samples, state_samples, down_samples, latency_p95_ms, jitter_avg_ms, loss_max_pct, link_qoe_avg, latency_state, jitter_state, loss_state, qoe_state, down_state, state, edge_flagged, ready_minutes

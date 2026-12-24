@@ -1,0 +1,885 @@
+{
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "contentVersion": "1.0.0.0",
+    "actions": {
+      "Parse_body": {
+        "type": "Compose",
+        "inputs": "@if(contains(triggerBody(), '$content'), json(base64ToString(triggerBody()?['$content'])), triggerBody())",
+        "runAfter": {}
+      },
+      "Itsm_bridge_relay": {
+        "type": "Compose",
+        "runAfter": {
+          "Parse_body": [
+            "Succeeded"
+          ]
+        },
+        "inputs": {
+          "monitorNames": [
+            "Platform/SD-WAN Link Bandwidth Utilization",
+            "Platform/SD-WAN Site Link Quality Trend",
+            "Platform/SD-WAN Edge Link Quality Trend",
+            "Platform/SD-WAN Link Flapping",
+            "Platform/SD-WAN Link Never Up"
+          ],
+          "cardMonitors": [
+            "Platform/SD-WAN Link Bandwidth Utilization"
+          ],
+          "url": "https://your-apim-host.example.org/itsm-bridge/v1/events",
+          "audience": "api://<YOUR-CORRELATION-API-APP-ID>"
+        }
+      },
+      "Is_itsm_bridge_monitor": {
+        "type": "Compose",
+        "runAfter": {
+          "Itsm_bridge_relay": [
+            "Succeeded"
+          ]
+        },
+        "inputs": "@and(contains(outputs('Itsm_bridge_relay')?['monitorNames'], string(coalesce(outputs('Parse_body')?['details']?['title'], ''))), not(equals(string(coalesce(outputs('Parse_body')?['eventId'], '')), 'auto-disable')))"
+      },
+      "Is_card_route": {
+        "type": "If",
+        "runAfter": {
+          "Is_itsm_bridge_monitor": [
+            "Succeeded"
+          ]
+        },
+        "expression": {
+          "or": [
+            {
+              "equals": [
+                "@outputs('Is_itsm_bridge_monitor')",
+                false
+              ]
+            },
+            {
+              "equals": [
+                "@contains(outputs('Itsm_bridge_relay')?['cardMonitors'], string(coalesce(outputs('Parse_body')?['details']?['title'], '')))",
+                true
+              ]
+            }
+          ]
+        },
+        "actions": {
+          "Post_to_AlertDispatcher": {
+            "type": "Scope",
+            "runAfter": {},
+            "actions": {
+              "Route_map": {
+                "type": "Compose",
+                "runAfter": {},
+                "inputs": {
+                  "default": {
+                    "channel": "Active Alerts",
+                    "audience": "platform"
+                  },
+                  "Platform/SD-WAN Link Bandwidth Utilization": {
+                    "channel": "NetOps - FYI",
+                    "audience": "mc-fyi"
+                  }
+                }
+              },
+              "Route": {
+                "type": "Compose",
+                "runAfter": {
+                  "Route_map": [
+                    "Succeeded"
+                  ]
+                },
+                "inputs": "@if(equals(string(coalesce(outputs('Parse_body')?['eventId'], '')), 'auto-disable'), outputs('Route_map')['default'], coalesce(outputs('Route_map')?[string(coalesce(outputs('Parse_body')?['details']?['title'], ''))], outputs('Route_map')['default']))"
+              },
+              "Is_auto_disable": {
+                "type": "Compose",
+                "runAfter": {
+                  "Route": [
+                    "Succeeded"
+                  ]
+                },
+                "inputs": "@equals(string(coalesce(outputs('Parse_body')?['eventId'], '')), 'auto-disable')"
+              },
+              "Alert_id_source": {
+                "type": "Compose",
+                "runAfter": {
+                  "Is_auto_disable": [
+                    "Succeeded"
+                  ]
+                },
+                "inputs": "@take(if(outputs('Is_auto_disable'), concat('observe/auto-disable/', string(coalesce(outputs('Parse_body')?['source']?['monitorId'], 'unknown')), '/', string(coalesce(outputs('Parse_body')?['occurredAt'], 'unknown'))), concat('observe/alarm/', string(coalesce(outputs('Parse_body')?['eventId'], 'unknown')))), 128)"
+              },
+              "Alert_id_chars": {
+                "type": "Select",
+                "runAfter": {
+                  "Alert_id_source": [
+                    "Succeeded"
+                  ]
+                },
+                "inputs": {
+                  "from": "@range(0, length(outputs('Alert_id_source')))",
+                  "select": "@if(contains('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._:/-', substring(outputs('Alert_id_source'), item(), 1)), substring(outputs('Alert_id_source'), item(), 1), '-')"
+                }
+              },
+              "Alert_id": {
+                "type": "Compose",
+                "runAfter": {
+                  "Alert_id_chars": [
+                    "Succeeded"
+                  ]
+                },
+                "inputs": "@join(body('Alert_id_chars'), '')"
+              },
+              "AlertDispatcher_payload": {
+                "type": "Compose",
+                "runAfter": {
+                  "Detail_rows": [
+                    "Succeeded"
+                  ]
+                },
+                "inputs": {
+                  "channel": "@{outputs('Route')?['channel']}",
+                  "source": "observe-monitor-v2-router",
+                  "kind": "alert",
+                  "template": "glance",
+                  "audience": "@{outputs('Route')?['audience']}",
+                  "platform": "Observe",
+                  "severity": "@{if(equals(toLower(string(outputs('Parse_body')?['severity'])), 'critical'), 'critical', if(equals(toLower(string(outputs('Parse_body')?['severity'])), 'error'), 'high', if(equals(toLower(string(outputs('Parse_body')?['severity'])), 'warning'), 'medium', 'low')))}",
+                  "status": "@{if(equals(outputs('Parse_body')?['eventType'], 'alert.resolved'), 'closed', 'open')}",
+                  "alert_id": "@{outputs('Alert_id')}",
+                  "title": "@{take(if(empty(string(coalesce(outputs('Parse_body')?['details']?['title'], ''))), 'Observe monitor alert', last(split(string(coalesce(outputs('Parse_body')?['details']?['title'], '')), '/'))), 120)}",
+                  "ask": "@{take(if(empty(string(coalesce(outputs('Parse_body')?['details']?['action'], ''))), 'Open the alert in Observe and check the monitor.', trim(first(split(string(coalesce(outputs('Parse_body')?['details']?['action'], '')), ' (runbook:')))), 300)}",
+                  "since": "@{string(coalesce(outputs('Parse_body')?['occurredAt'], ''))}",
+                  "runbook_url": "@{take(if(contains(string(coalesce(outputs('Parse_body')?['details']?['action'], '')), 'https://'), concat('https://', if(endsWith(first(split(first(split(last(split(string(coalesce(outputs('Parse_body')?['details']?['action'], '')), 'https://')), ')')), ' ')), '.'), substring(first(split(first(split(last(split(string(coalesce(outputs('Parse_body')?['details']?['action'], '')), 'https://')), ')')), ' ')), 0, sub(length(first(split(first(split(last(split(string(coalesce(outputs('Parse_body')?['details']?['action'], '')), 'https://')), ')')), ' '))), 1)), first(split(first(split(last(split(string(coalesce(outputs('Parse_body')?['details']?['action'], '')), 'https://')), ')')), ' ')))), ''), 500)}",
+                  "link": "@{if(startsWith(string(coalesce(outputs('Parse_body')?['details']?['dashboardUrl'], '')), 'https://'), take(string(outputs('Parse_body')?['details']?['dashboardUrl']), 500), '')}",
+                  "data_url": "@{if(and(startsWith(string(coalesce(outputs('Parse_body')?['details']?['alarmDataUrl'], '')), 'https://'), not(contains(string(coalesce(outputs('Parse_body')?['details']?['alarmDataUrl'], '')), ' ')), lessOrEquals(length(string(coalesce(outputs('Parse_body')?['details']?['alarmDataUrl'], ''))), 4000)), string(coalesce(outputs('Parse_body')?['details']?['alarmDataUrl'], '')), '')}",
+                  "link_title": "@{if(empty(string(coalesce(outputs('Parse_body')?['details']?['dashboardTitle'], ''))), 'Open in Observe', take(concat('Open ', string(outputs('Parse_body')?['details']?['dashboardTitle'])), 60))}",
+                  "facts": [
+                    {
+                      "name": "Level",
+                      "value": "@{if(empty(string(coalesce(outputs('Parse_body')?['severity'], ''))), '', concat(toUpper(substring(string(outputs('Parse_body')?['severity']), 0, 1)), toLower(substring(string(outputs('Parse_body')?['severity']), 1, sub(length(string(outputs('Parse_body')?['severity'])), 1)))))}"
+                    },
+                    {
+                      "name": "What",
+                      "value": "@{if(or(empty(string(coalesce(outputs('Parse_body')?['details']?['subject'], ''))), equals(string(coalesce(outputs('Parse_body')?['details']?['subject'], '')), '-')), '', take(string(coalesce(outputs('Parse_body')?['details']?['subject'], '')), 120))}"
+                    },
+                    {
+                      "name": "Value",
+                      "value": "@{if(or(empty(string(coalesce(outputs('Parse_body')?['details']?['value'], outputs('Parse_body')?['details']?['utilizationPercent'], ''))), equals(string(coalesce(outputs('Parse_body')?['details']?['value'], outputs('Parse_body')?['details']?['utilizationPercent'], '')), 'unavailable')), '', concat(string(coalesce(outputs('Parse_body')?['details']?['value'], outputs('Parse_body')?['details']?['utilizationPercent'], '')), ' ', string(coalesce(outputs('Parse_body')?['details']?['unit'], '%')), if(empty(string(coalesce(outputs('Parse_body')?['details']?['thresholdValue'], outputs('Parse_body')?['details']?['thresholdPercent'], ''))), '', concat(' (limit ', string(coalesce(outputs('Parse_body')?['details']?['thresholdValue'], outputs('Parse_body')?['details']?['thresholdPercent'], '')), ' ', string(coalesce(outputs('Parse_body')?['details']?['unit'], '%')), ')'))))}"
+                    }
+                  ],
+                  "details": "@body('Detail_rows')"
+                }
+              },
+              "Auto_disable_payload": {
+                "type": "Compose",
+                "runAfter": {
+                  "AlertDispatcher_payload": [
+                    "Succeeded"
+                  ]
+                },
+                "inputs": {
+                  "channel": "@{outputs('Route')?['channel']}",
+                  "source": "observe-monitor-v2-router",
+                  "kind": "alert",
+                  "template": "glance",
+                  "audience": "@{outputs('Route')?['audience']}",
+                  "platform": "Observe",
+                  "severity": "high",
+                  "status": "open",
+                  "alert_id": "@{outputs('Alert_id')}",
+                  "title": "Monitor turned off by Observe",
+                  "ask": "Fix the cause, then turn the monitor on again.",
+                  "since": "@{string(coalesce(outputs('Parse_body')?['occurredAt'], ''))}",
+                  "runbook_url": "",
+                  "link": "",
+                  "link_title": "Open in Observe",
+                  "facts": [
+                    {
+                      "name": "Monitor",
+                      "value": "@{take(if(empty(string(coalesce(outputs('Parse_body')?['details']?['title'], ''))), '-', string(coalesce(outputs('Parse_body')?['details']?['title'], ''))), 120)}"
+                    },
+                    {
+                      "name": "Cause",
+                      "value": "More than the alarm limit per hour"
+                    }
+                  ],
+                  "details": [
+                    {
+                      "name": "Monitor ID",
+                      "value": "@{string(coalesce(outputs('Parse_body')?['source']?['monitorId'], '-'))}"
+                    },
+                    {
+                      "name": "Started (UTC)",
+                      "value": "@{string(coalesce(outputs('Parse_body')?['occurredAt'], '-'))}"
+                    },
+                    {
+                      "name": "Event ID",
+                      "value": "@{string(coalesce(outputs('Parse_body')?['eventId'], '-'))}"
+                    }
+                  ]
+                }
+              },
+              "Invoke_AlertDispatcher": {
+                "type": "Workflow",
+                "runAfter": {
+                  "Auto_disable_payload": [
+                    "Succeeded"
+                  ]
+                },
+                "inputs": {
+                  "host": {
+                    "workflow": {
+                      "id": "wf-alert-dispatcher"
+                    }
+                  },
+                  "body": "@if(outputs('Is_auto_disable'), outputs('Auto_disable_payload'), outputs('AlertDispatcher_payload'))"
+                }
+              },
+              "Detail_rows_base": {
+                "type": "Compose",
+                "runAfter": {
+                  "Alert_id": [
+                    "Succeeded"
+                  ]
+                },
+                "inputs": [
+                  {
+                    "name": "Monitor",
+                    "value": "@{take(if(empty(string(coalesce(outputs('Parse_body')?['details']?['title'], ''))), '-', string(coalesce(outputs('Parse_body')?['details']?['title'], ''))), 200)}"
+                  },
+                  {
+                    "name": "Monitor ID",
+                    "value": "@{string(coalesce(outputs('Parse_body')?['source']?['monitorId'], '-'))}"
+                  },
+                  {
+                    "name": "Event",
+                    "value": "@{string(coalesce(outputs('Parse_body')?['eventType'], '-'))}"
+                  },
+                  {
+                    "name": "Started (UTC)",
+                    "value": "@{string(coalesce(outputs('Parse_body')?['occurredAt'], '-'))}"
+                  },
+                  {
+                    "name": "Event ID",
+                    "value": "@{string(coalesce(outputs('Parse_body')?['eventId'], '-'))}"
+                  },
+                  {
+                    "name": "Scouts",
+                    "value": "@{if(or(empty(string(coalesce(outputs('Parse_body')?['details']?['members'], ''))), equals(string(coalesce(outputs('Parse_body')?['details']?['members'], '')), '-')), '', take(string(coalesce(outputs('Parse_body')?['details']?['members'], '')), 300))}"
+                  },
+                  {
+                    "name": "Hives",
+                    "value": "@{if(or(empty(string(coalesce(outputs('Parse_body')?['details']?['hives'], ''))), equals(string(coalesce(outputs('Parse_body')?['details']?['hives'], '')), '-')), '', take(string(coalesce(outputs('Parse_body')?['details']?['hives'], '')), 300))}"
+                  },
+                  {
+                    "name": "Last result (UTC)",
+                    "value": "@{if(or(empty(string(coalesce(outputs('Parse_body')?['details']?['lastResult'], ''))), equals(string(coalesce(outputs('Parse_body')?['details']?['lastResult'], '')), '-')), '', take(string(coalesce(outputs('Parse_body')?['details']?['lastResult'], '')), 300))}"
+                  }
+                ]
+              },
+              "Detail_rows": {
+                "type": "Query",
+                "runAfter": {
+                  "Detail_rows_base": [
+                    "Succeeded"
+                  ]
+                },
+                "inputs": {
+                  "from": "@outputs('Detail_rows_base')",
+                  "where": "@not(empty(item()['value']))"
+                }
+              }
+            }
+          },
+          "Card_response": {
+            "type": "If",
+            "runAfter": {
+              "Post_to_AlertDispatcher": [
+                "Succeeded"
+              ]
+            },
+            "expression": {
+              "and": [
+                {
+                  "equals": [
+                    "@outputs('Is_itsm_bridge_monitor')",
+                    false
+                  ]
+                }
+              ]
+            },
+            "actions": {
+              "Is_delivered": {
+                "type": "If",
+                "runAfter": {},
+                "expression": {
+                  "equals": [
+                    "@coalesce(outputs('Invoke_AlertDispatcher')?['statusCode'], 200)",
+                    200
+                  ]
+                },
+                "actions": {
+                  "Respond_accepted": {
+                    "type": "Response",
+                    "kind": "Http",
+                    "runAfter": {},
+                    "inputs": {
+                      "statusCode": 202,
+                      "body": {
+                        "status": "accepted"
+                      }
+                    }
+                  }
+                },
+                "else": {
+                  "actions": {
+                    "Respond_502_status": {
+                      "type": "Response",
+                      "kind": "Http",
+                      "runAfter": {},
+                      "inputs": {
+                        "statusCode": 502,
+                        "body": {
+                          "error": "Alert Dispatcher delivery failed. Check the wf-observe-monitor-v2-router run history."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "else": {
+              "actions": {}
+            }
+          },
+          "Card_failure_response": {
+            "type": "If",
+            "runAfter": {
+              "Post_to_AlertDispatcher": [
+                "Failed",
+                "TimedOut",
+                "Skipped"
+              ]
+            },
+            "expression": {
+              "and": [
+                {
+                  "equals": [
+                    "@outputs('Is_itsm_bridge_monitor')",
+                    false
+                  ]
+                }
+              ]
+            },
+            "actions": {
+              "Respond_502": {
+                "type": "Response",
+                "kind": "Http",
+                "runAfter": {},
+                "inputs": {
+                  "statusCode": 502,
+                  "body": {
+                    "error": "Alert Dispatcher delivery failed. Check the wf-observe-monitor-v2-router run history."
+                  }
+                }
+              }
+            },
+            "else": {
+              "actions": {}
+            }
+          }
+        },
+        "else": {
+          "actions": {}
+        }
+      },
+      "Card_ok": {
+        "type": "Compose",
+        "runAfter": {
+          "Is_card_route": [
+            "Succeeded",
+            "Failed",
+            "TimedOut",
+            "Skipped"
+          ]
+        },
+        "inputs": "@or(not(contains(outputs('Itsm_bridge_relay')?['cardMonitors'], string(coalesce(outputs('Parse_body')?['details']?['title'], '')))), equals(coalesce(outputs('Invoke_AlertDispatcher')?['statusCode'], 0), 200))"
+      },
+      "Is_itsm_bridge_route": {
+        "type": "If",
+        "runAfter": {
+          "Card_ok": [
+            "Succeeded"
+          ]
+        },
+        "expression": {
+          "and": [
+            {
+              "equals": [
+                "@outputs('Is_itsm_bridge_monitor')",
+                true
+              ]
+            }
+          ]
+        },
+        "actions": {
+          "Post_to_ITSM_bridge_relay": {
+            "type": "Http",
+            "runAfter": {},
+            "inputs": {
+              "method": "POST",
+              "uri": "@{outputs('Itsm_bridge_relay')?['url']}",
+              "headers": {
+                "Content-Type": "application/json"
+              },
+              "body": "@outputs('Parse_body')",
+              "authentication": {
+                "type": "ManagedServiceIdentity",
+                "audience": "@{outputs('Itsm_bridge_relay')?['audience']}"
+              },
+              "retryPolicy": {
+                "type": "fixed",
+                "count": 2,
+                "interval": "PT5S"
+              }
+            }
+          },
+          "Ecp_response": {
+            "type": "If",
+            "runAfter": {
+              "Post_to_ITSM_bridge_relay": [
+                "Succeeded"
+              ]
+            },
+            "expression": {
+              "and": [
+                {
+                  "equals": [
+                    "@outputs('Card_ok')",
+                    true
+                  ]
+                }
+              ]
+            },
+            "actions": {
+              "Respond_itsm_bridge_accepted": {
+                "type": "Response",
+                "kind": "Http",
+                "runAfter": {},
+                "inputs": {
+                  "statusCode": 202,
+                  "body": {
+                    "status": "accepted",
+                    "relay": "@{body('Post_to_ITSM_bridge_relay')?['status']}"
+                  }
+                }
+              }
+            },
+            "else": {
+              "actions": {
+                "Respond_card_failed": {
+                  "type": "Response",
+                  "kind": "Http",
+                  "runAfter": {},
+                  "inputs": {
+                    "statusCode": 502,
+                    "body": {
+                      "error": "Alert Dispatcher delivery failed. Check the wf-observe-monitor-v2-router run history."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "Respond_itsm_bridge_failed": {
+            "type": "Response",
+            "kind": "Http",
+            "runAfter": {
+              "Post_to_ITSM_bridge_relay": [
+                "Failed",
+                "TimedOut",
+                "Skipped"
+              ]
+            },
+            "inputs": {
+              "statusCode": 502,
+              "body": {
+                "error": "ITSM Bridge relay delivery failed. Check the wf-observe-monitor-v2-router run history."
+              }
+            }
+          },
+          "Find_incident": {
+            "type": "If",
+            "runAfter": {
+              "Ecp_response": [
+                "Succeeded",
+                "Failed",
+                "TimedOut"
+              ]
+            },
+            "expression": {
+              "and": [
+                {
+                  "equals": [
+                    "@body('Post_to_ITSM_bridge_relay')?['status']",
+                    "forwarded"
+                  ]
+                },
+                {
+                  "equals": [
+                    "@outputs('Card_ok')",
+                    true
+                  ]
+                }
+              ]
+            },
+            "actions": {
+              "Wait_for_incident": {
+                "type": "Wait",
+                "runAfter": {},
+                "inputs": {
+                  "interval": {
+                    "count": 2,
+                    "unit": "Minute"
+                  }
+                }
+              },
+              "Lookup_incident": {
+                "type": "Http",
+                "runAfter": {
+                  "Wait_for_incident": [
+                    "Succeeded"
+                  ]
+                },
+                "inputs": {
+                  "method": "POST",
+                  "uri": "@{outputs('Itsm_bridge_relay')?['url']}",
+                  "headers": {
+                    "Content-Type": "application/json"
+                  },
+                  "body": {
+                    "action": "lookupIncident",
+                    "event": "@outputs('Parse_body')"
+                  },
+                  "authentication": {
+                    "type": "ManagedServiceIdentity",
+                    "audience": "@{outputs('Itsm_bridge_relay')?['audience']}"
+                  },
+                  "retryPolicy": {
+                    "type": "fixed",
+                    "count": 2,
+                    "interval": "PT5S"
+                  }
+                }
+              },
+              "Incident_found": {
+                "type": "If",
+                "runAfter": {
+                  "Lookup_incident": [
+                    "Succeeded"
+                  ]
+                },
+                "expression": {
+                  "and": [
+                    {
+                      "equals": [
+                        "@body('Lookup_incident')?['status']",
+                        "found"
+                      ]
+                    }
+                  ]
+                },
+                "actions": {},
+                "else": {
+                  "actions": {
+                    "Wait_again_for_incident": {
+                      "type": "Wait",
+                      "runAfter": {},
+                      "inputs": {
+                        "interval": {
+                          "count": 3,
+                          "unit": "Minute"
+                        }
+                      }
+                    },
+                    "Lookup_incident_again": {
+                      "type": "Http",
+                      "runAfter": {
+                        "Wait_again_for_incident": [
+                          "Succeeded"
+                        ]
+                      },
+                      "inputs": {
+                        "method": "POST",
+                        "uri": "@{outputs('Itsm_bridge_relay')?['url']}",
+                        "headers": {
+                          "Content-Type": "application/json"
+                        },
+                        "body": {
+                          "action": "lookupIncident",
+                          "event": "@outputs('Parse_body')"
+                        },
+                        "authentication": {
+                          "type": "ManagedServiceIdentity",
+                          "audience": "@{outputs('Itsm_bridge_relay')?['audience']}"
+                        },
+                        "retryPolicy": {
+                          "type": "fixed",
+                          "count": 2,
+                          "interval": "PT5S"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "Incident": {
+                "type": "Compose",
+                "runAfter": {
+                  "Incident_found": [
+                    "Succeeded"
+                  ]
+                },
+                "inputs": "@if(equals(body('Lookup_incident')?['status'], 'found'), body('Lookup_incident'), body('Lookup_incident_again'))"
+              },
+              "Card_alert_id": {
+                "type": "Compose",
+                "runAfter": {
+                  "Incident": [
+                    "Succeeded"
+                  ]
+                },
+                "inputs": "@concat(if(contains(outputs('Itsm_bridge_relay')?['cardMonitors'], string(coalesce(outputs('Parse_body')?['details']?['title'], ''))), 'observe/alarm/', 'correlation_relay/'), string(coalesce(outputs('Parse_body')?['eventId'], '')))"
+              },
+              "Has_incident": {
+                "type": "If",
+                "runAfter": {
+                  "Card_alert_id": [
+                    "Succeeded"
+                  ]
+                },
+                "expression": {
+                  "and": [
+                    {
+                      "equals": [
+                        "@outputs('Incident')?['status']",
+                        "found"
+                      ]
+                    }
+                  ]
+                },
+                "actions": {
+                  "Incident_note": {
+                    "type": "Compose",
+                    "runAfter": {},
+                    "inputs": {
+                      "kind": "incident",
+                      "source": "observe-monitor-v2-router",
+                      "alert_id": "@{outputs('Card_alert_id')}",
+                      "incident": "@{outputs('Incident')?['incident']}",
+                      "incident_url": "@{outputs('Incident')?['incidentUrl']}",
+                      "state": "@{outputs('Incident')?['state']}"
+                    }
+                  },
+                  "Post_incident_note": {
+                    "type": "Workflow",
+                    "runAfter": {
+                      "Incident_note": [
+                        "Succeeded"
+                      ]
+                    },
+                    "inputs": {
+                      "host": {
+                        "workflow": {
+                          "id": "wf-alert-dispatcher"
+                        }
+                      },
+                      "body": "@outputs('Incident_note')"
+                    }
+                  },
+                  "Card_not_posted_yet": {
+                    "type": "If",
+                    "runAfter": {
+                      "Post_incident_note": [
+                        "Succeeded"
+                      ]
+                    },
+                    "expression": {
+                      "and": [
+                        {
+                          "equals": [
+                            "@body('Post_incident_note')?['status']",
+                            "skipped"
+                          ]
+                        }
+                      ]
+                    },
+                    "actions": {
+                      "Wait_for_card": {
+                        "type": "Wait",
+                        "runAfter": {},
+                        "inputs": {
+                          "interval": {
+                            "count": 5,
+                            "unit": "Minute"
+                          }
+                        }
+                      },
+                      "Post_incident_note_again": {
+                        "type": "Workflow",
+                        "runAfter": {
+                          "Wait_for_card": [
+                            "Succeeded"
+                          ]
+                        },
+                        "inputs": {
+                          "host": {
+                            "workflow": {
+                              "id": "wf-alert-dispatcher"
+                            }
+                          },
+                          "body": "@outputs('Incident_note')"
+                        }
+                      }
+                    },
+                    "else": {
+                      "actions": {}
+                    }
+                  }
+                },
+                "else": {
+                  "actions": {}
+                }
+              }
+            },
+            "else": {
+              "actions": {}
+            }
+          }
+        },
+        "else": {
+          "actions": {}
+        }
+      }
+    },
+    "outputs": {},
+    "triggers": {
+      "ObserveMonitorWebhook": {
+        "type": "Request",
+        "description": "Receives Observe Monitor V2 alert events and sends a glance card through wf-alert-dispatcher to the channel that Route_map sets for the monitor (default: Active Alerts). It never accepts caller-selected destinations.",
+        "kind": "Http",
+        "inputs": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "contractVersion": {
+                "type": "string"
+              },
+              "eventType": {
+                "type": "string"
+              },
+              "eventId": {
+                "type": "string"
+              },
+              "occurredAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "severity": {
+                "type": "string"
+              },
+              "source": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string"
+                  },
+                  "monitorId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "provider",
+                  "monitorId"
+                ]
+              },
+              "details": {
+                "type": "object",
+                "properties": {
+                  "currentValue": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "limitValue": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "utilizationPercent": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "thresholdPercent": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "dashboardUrl": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "dashboardTitle": {
+                    "type": "string"
+                  },
+                  "alarmDataUrl": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "thresholdValue": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "subject": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "required": [
+              "contractVersion",
+              "eventType",
+              "eventId",
+              "occurredAt",
+              "severity",
+              "source",
+              "details"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "kind": "stateful"
+}

@@ -1,0 +1,8 @@
+[project]
+name = "qoe-live-sis"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "streamlit==1.66.1",
+    "snowflake-snowpark-python==1.56.0",
+]

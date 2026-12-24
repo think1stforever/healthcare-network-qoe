@@ -1,0 +1,139 @@
+<!-- Illustrative template — customize thresholds, groups, and filters for your environment. -->
+
+# platform-cadence-awareness: is the data late, missing or really bad?
+
+Use this skill before you call missing data, a 0 or a low count an outage. Use it when another skill finds no rows, when the newest values look bad, or when the user asks whether data is late. It works for one site (a `site_code` such as `SITE001`) or for the whole tenant. Replace `<SITE_CODE>` in the queries.
+
+Rule: a source is **current** when its newest sample is younger than its sample interval plus its wait time in the "Cadence" table of the glossary. Before that time, a missing value is **not arrived yet**, not an outage.
+
+## Step 1: Is the whole datastream late? (24 hours)
+
+Dataset ${datasets.license_ingest_events.name} (${datasets.license_ingest_events.id}) as the main input, ${datasets.observe_datastream.name} (${datasets.observe_datastream.id}) as input `ds` and ${datasets.freshness_baselines.name} (${datasets.freshness_baselines.id}) as input `base`:
+
+```opal
+filter not is_null(datastream_id)
+statsby last_ingest:max(BUNDLE_TIMESTAMP), group_by(datastream_id)
+leftjoin on(datastream_id = @ds.datastream_id), datastream:@ds.name
+leftjoin on(datastream = @base.datastream), expected_cadence_minutes:@base.expected_cadence_minutes, max_lag_minutes:@base.max_lag_minutes
+make_col lag_minutes:(query_end_time() - last_ingest) / 1m
+make_col stream_status:case(is_null(max_lag_minutes), "no baseline", max_lag_minutes = 0, "not monitored", lag_minutes > max_lag_minutes, "late", true, "current")
+pick_col datastream, expected_cadence_minutes, max_lag_minutes, lag_minutes, stream_status
+sort desc(lag_minutes)
+```
+
+A datastream that sent nothing in 24 hours has no row above. Get every baseline datastream from ${datasets.freshness_baselines.name} (${datasets.freshness_baselines.id}):
+
+```opal
+pick_col datastream, team, expected_cadence_minutes, max_lag_minutes
+```
+
+Each baseline datastream that is not in the first result is **late (no ingest in 24 hours)** when its `max_lag_minutes` is above 0, and "not monitored" when it is 0. If a datastream is late, every dataset built from it is late too: do not judge any site from that source, report "stream late" and stop that source.
+
+## Step 2: Newest sample for one site
+
+Run these queries for the site. Use the long time range given for each, so that an entity that stopped reporting some hours ago still shows, with its age.
+
+SD-WAN reachability for each edge, 24 hours, dataset ${datasets.sdwan_metrics.name} (${datasets.sdwan_metrics.id}):
+
+```opal
+filter metric = "up" and string(labels["job"]) = "snmp_exporter"
+make_col edge_name:string(labels["edge_name"])
+filter substring(replace_regex(edge_name, /^staged_([0-9]+_)?/i, ""), 0, 7) = "<SITE_CODE>"
+make_col ts:int64(timestamp)
+statsby samples:count(), up_samples:sum(value), newest_ns:max(ts), last_success_ns:max(if(value = 1, ts, int64(0))), group_by(edge_name)
+make_col age_minutes:(int64(query_end_time()) - newest_ns) / 60000000000, minutes_since_success:if(last_success_ns = 0, float64(null), float64(int64(query_end_time()) - last_success_ns) / 60000000000)
+pick_col edge_name, samples, up_samples, age_minutes, minutes_since_success
+```
+
+The newest SNMP samples in order, 1 hour, same dataset (use them for the "3 in a row" rule):
+
+```opal
+filter metric = "up" and string(labels["job"]) = "snmp_exporter"
+make_col edge_name:string(labels["edge_name"])
+filter substring(replace_regex(edge_name, /^staged_([0-9]+_)?/i, ""), 0, 7) = "<SITE_CODE>"
+pick_col timestamp, edge_name, value
+sort desc(timestamp)
+limit 200
+```
+
+SD-WAN link QoE, 24 hours, dataset ${datasets.sdwan_link_score.name} (${datasets.sdwan_link_score.id}):
+
+```opal
+make_col edge_name:string(labels["edge_name"])
+filter substring(replace_regex(edge_name, /^staged_([0-9]+_)?/i, ""), 0, 7) = "<SITE_CODE>"
+statsby samples:count(), newest:max(timestamp), group_by(edge_name)
+make_col age_minutes:(query_end_time() - newest) / 1m
+```
+
+Edges that the site should have, 24 hours, dataset ${datasets.sdwan_edge_devices.name} (${datasets.sdwan_edge_devices.id}):
+
+```opal
+filter starts_with(Name, "<SITE_CODE>-")
+statsby versions:count(), group_by(Name, edgeState, is_non_production)
+```
+
+Wireless, 24 hours, dataset ${datasets.wireless_site_health.name} (${datasets.wireless_site_health.id}):
+
+```opal
+filter site_code = "<SITE_CODE>"
+statsby polls:count(), newest:max(poll_time), group_by(site_code)
+make_col age_minutes:(query_end_time() - newest) / 1m
+```
+
+MS Teams, 7 days, dataset ${datasets.ms_teams_call_records.name} (${datasets.ms_teams_call_records.id}):
+
+```opal
+make_col r:window(row_number(), group_by(call_id), order_by(desc(_c_bucket)))
+filter r = 1
+drop_col r
+filter caller_site_coded = "<SITE_CODE>" or callee_site_coded = "<SITE_CODE>"
+statsby calls_7d:count(), newest:max(call_end), group_by()
+make_col age_minutes:(query_end_time() - newest) / 1m
+```
+
+ControlUp ping tests, 24 hours, dataset ${datasets.controlup_test_net_ping.name} (${datasets.controlup_test_net_ping.id}) with ${datasets.controlup_hive.name} (${datasets.controlup_hive.id}) as input `hive`:
+
+```opal
+join on(hive_id = @hive.hive_id and hive_type = @hive.hive_type), site_code:@hive.site_code
+filter site_code = "<SITE_CODE>"
+statsby tests:count(), newest:max(test_time), group_by(site_code)
+make_col age_minutes:(query_end_time() - newest) / 1m
+```
+
+Citrix sessions, 6 hours, dataset ${datasets.controlup_citrix_sessions.name} (${datasets.controlup_citrix_sessions.id}), then the same query on ${datasets.controlup_citrix_attempts.name} (${datasets.controlup_citrix_attempts.id}):
+
+```opal
+filter site_code = "<SITE_CODE>"
+statsby rows:count(), newest:max(interval_end), group_by(site_code)
+make_col age_minutes:(query_end_time() - newest) / 1m
+```
+
+## Step 3: Decide the status of each source
+
+Use the "Cadence" table in the glossary. For each source and entity give one status:
+
+- **current:** the newest sample is younger than the interval plus the wait. You can judge the data up to that sample.
+- **not complete yet:** the newest part of the window is inside the wait time. Judge only the part before "now minus the wait". Say which part you left out.
+- **late for this site:** the datastream is current (step 1), and this entity reported in the long time range of step 2, but it has no new sample after the interval plus the wait. This is a missing-data finding at the site (for example an edge that stopped sending). Report it, and check another source for the same site. Do not call it "no data expected".
+- **stream late:** step 1 says the datastream is late. Do not judge the site from this source.
+- **not reported for this site:** the source has no row for the site in the long time range of step 2, and the site has no such device (for example no edge in the edge list, no ControlUp hive, a small clinic without Wireless). Only then say "no data expected".
+
+Special cases:
+
+- **SNMP `up`, the "3 in a row" rule.** Use the ordered samples, newest first. The edge is **unreachable** only when the newest 3 samples are 0 and an earlier sample was 1. Examples, newest first:
+  - `0, 0, 0, 1, 1, 1` = unreachable since the time of the third 0 (the first failure).
+  - `0, 1, 0, 1, 0, 1` = missed scrapes, not an outage, although 3 of 6 samples are 0.
+  - `0, 0, 1, 1` = 2 failures only: check again after the next sample.
+  - `0, 0, 0, 0` for 24 hours (`minutes_since_success` is empty) = "no SNMP data for this edge", not an outage.
+- MS Teams: 0 calls in an hour at night or at a weekend is normal. Compare with the same hours on other days. The newest 90 minutes are not complete.
+- SD-WAN path QoE arrives up to 60 minutes late. Use link QoE and link state for the newest 60 minutes.
+- Citrix sessions arrive every 5 minutes; a site with no row in the newest interval has no sessions (zero), not missing data. Citrix connection attempts arrive about 40 minutes late and the source sends each 5-minute bucket again for 2 hours, so the newest hour is not complete; use the newest complete hour.
+- ControlUp tests arrive up to 90 minutes late. A gap in the newest 90 minutes is not a test failure.
+
+## Answer format
+
+1. **Result:** for each source of the site: status, newest sample time (UTC), age in minutes, and the part of the window that you can judge.
+2. **Warnings to copy:** a short list that other skills must add to their "Cadence and missing-data warnings" section.
+3. The evidence contract of the glossary.
+
+${glossary}

@@ -1,0 +1,19 @@
+monitor_name,channel,title,advice,dashboard,group_columns,value_label,unit,kind
+Platform/ControlUp Citrix Average Logon,mc-fyi,Citrix average logon is slow,Check the Citrix logon duration by site on the dashboard. Look for a slow site or a Citrix or profile service problem.,41000083,,Average logon,s,
+Platform/ControlUp Citrix Connection Failures,mc-fyi,Citrix connection failures are high,Check the failures by site and the failure reasons on the dashboard. Look for one site or one reason.,41000083,,Failed attempts per 30 min,,
+Platform/ControlUp Service Failure Trend,mc-fyi,,,41000084,"sub_type,service_id,hive_type",,,service
+Platform/ControlUp Site Failure Trend,mc-fyi,,,41000084,"sub_type,site_code",,,site
+Platform/ControlUp Region Failure Trend,mc-fyi,,,41000084,"sub_type,region",,,region
+Platform/ControlUp Service Slow Response Trend,mc-fyi,,,41000084,"sub_type,service_id,hive_type",,,service_slow
+Platform/Wireless Site Missing or Low Volume,mc-fyi,,,,"entity,problem",,,wireless_entity
+Platform/Wireless Site Count Changed,platform,,,,scope,,,wireless_count
+Platform/SD-WAN Link Missing,platform,,,,"entity,problem",,,sdwan_link
+Platform/SD-WAN Link Count Changed,platform,,,,scope,,,sdwan_count
+Platform/SD-WAN Link Never Up,platform,,,,"edge_name,link,site_code",,,sdwan_never_up
+Platform/SD-WAN Edge Link Quality Trend,platform,,,41000085,"sub_type,edge_name",,,sdwan_edge
+Platform/SD-WAN Site Link Quality Trend,mc-fyi,,,41000085,"sub_type,site_code",,,sdwan_site
+Platform/MS Teams Site Poor Call Trend,mc-fyi,,,,site_code,,,teams_site
+Platform/ControlUp Citrix Sessions Silent,mc-fyi,,,,,,,citrix_silent
+Platform/ControlUp Citrix Sessions Drop,mc-fyi,,,,,,,citrix_drop
+Platform/ControlUp Citrix Attempts Silent,mc-fyi,,,,,,,citrix_attempts_silent
+Platform/Citrix Site Connection Failure Trend,mc-fyi,,,41000083,"sub_type,site_code",,,citrix_site

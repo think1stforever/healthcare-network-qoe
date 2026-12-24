@@ -1,0 +1,17 @@
+filter metric = "vceLinkState" and value = 1
+make_col edge_name:string(labels.edge_name), link_name:string(labels.vceLinkName), link_state:string(labels.vceLinkState)
+filter not starts_with(edge_name, "LAB")
+make_col site_code:substring(replace_regex(edge_name, /^staged_([0-9]+_)?/i, ""), 0, 7)
+make_col is_standby:if(link_state = "standby", 1, 0), is_bad:if(link_state = "unstable" or link_state = "dead" or link_state = "disconnected" or link_state = "initial", 1, 0)
+make_col prev_state:window(lag(link_state, 1), group_by(edge_name, link_name), order_by(timestamp))
+make_col is_transition:if(not is_null(prev_state) and prev_state != link_state and (link_state != "standby" or prev_state != "standby"), 1, 0)
+make_col is_down_trans:if(is_transition = 1 and is_bad = 1, 1, 0)
+statsby transitions_60m:sum(is_transition), down_60m:sum(is_down_trans), standby_samples:sum(is_standby), total_samples:count(), group_by(site_code, edge_name, link_name)
+filter standby_samples < total_samples and not match_regex(lower(link_name), /(^|[^a-z0-9])(cell|cellular|lte|5g|wwan|firstnet|cradlepoint|starlink|satellite|backup|standby|secondary)($|[^a-z0-9])/) and not (match_regex(lower(link_name), /(^|[^a-z0-9])(t-?mobile|wireless|mobile)($|[^a-z0-9])/) and not match_regex(lower(link_name), /(^|[^a-z0-9])(mpls|adi|dia|ase|ethernet|fiber|fios|broadband|coax|cable|evpl|epl|p2p|pip)($|[^a-z0-9])/))
+filter transitions_60m >= ${min_transitions_60m} and down_60m >= ${min_down_60m}
+make_col site_rank:window(row_number(), group_by(site_code), order_by(asc(edge_name), asc(link_name)))
+make_col fleet_sites:window(sum(if(site_rank = 1, 1, 0)), group_by())
+make_col site_code:if(fleet_sites >= ${fleet_min_sites}, "FLEET", site_code), edge_name:if(fleet_sites >= ${fleet_min_sites}, "FLEET", edge_name), link_name:if(fleet_sites >= ${fleet_min_sites}, "VCO_GATEWAY_STORM", link_name), problem:if(fleet_sites >= ${fleet_min_sites}, "fleet_vco_gateway_storm", "link_flap")
+statsby transitions_60m:max(transitions_60m), down_60m:max(down_60m), fleet_sites:max(fleet_sites), group_by(site_code, edge_name, link_name, problem)
+make_col summary:if(problem = "fleet_vco_gateway_storm", strcat("FLEET VCO gateway storm: ", string(fleet_sites), " sites flapping in the last 60m"), strcat("SD-WAN link ", edge_name, " | ", link_name, " (", site_code, "): ", string(transitions_60m), " state transitions (", string(down_60m), " down) in 60m"))
+pick_col site_code, edge_name, link_name, problem, transitions_60m, down_60m, fleet_sites, summary

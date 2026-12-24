@@ -1,0 +1,147 @@
+{
+  "type": "AdaptiveCard",
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "version": "1.4",
+  "msteams": {
+    "width": "Full"
+  },
+  "body": [
+    {
+      "type": "Container",
+      "bleed": true,
+      "style": "warning",
+      "items": [
+        {
+          "type": "ColumnSet",
+          "columns": [
+            {
+              "type": "Column",
+              "width": "stretch",
+              "items": [
+                {
+                  "type": "TextBlock",
+                  "size": "Small",
+                  "weight": "Bolder",
+                  "text": "FYI · Network Operations"
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "width": "auto",
+              "items": [
+                {
+                  "type": "TextBlock",
+                  "size": "Small",
+                  "isSubtle": true,
+                  "text": "Open"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "TextBlock",
+          "size": "Large",
+          "weight": "Bolder",
+          "wrap": true,
+          "text": "Mail tests failing at MHCLIN2 (site network is normal)"
+        }
+      ]
+    },
+    {
+      "type": "TextBlock",
+      "wrap": true,
+      "spacing": "Medium",
+      "text": "No site action. The mail service team is checking. Tell callers from this site that mail checks may fail."
+    },
+    {
+      "type": "FactSet",
+      "facts": [
+        {
+          "title": "Since",
+          "value": "9:30 AM PT (1 h 50 min)"
+        },
+        {
+          "title": "Failing",
+          "value": "100% of mail tests (normal 0%)"
+        },
+        {
+          "title": "Same issue elsewhere",
+          "value": "Yes, 32 of 34 custom-hive tests"
+        }
+      ]
+    },
+    {
+      "type": "Container",
+      "id": "details",
+      "isVisible": false,
+      "separator": true,
+      "items": [
+        {
+          "type": "FactSet",
+          "facts": [
+            {
+              "title": "Region",
+              "value": "Not in SDWAN/Sites"
+            },
+            {
+              "title": "Other tests at site",
+              "value": "Teams 0% (0/17), ping 0.2% (5/2025)"
+            },
+            {
+              "title": "SD-WAN",
+              "value": "No SD-WAN edge"
+            },
+            {
+              "title": "Wireless",
+              "value": "No rows"
+            },
+            {
+              "title": "Rule",
+              "value": "3 of the last 3 valid 30-min buckets >= 25%"
+            },
+            {
+              "title": "Investigate",
+              "value": "AI SRE: /platform-correlation-site-alert"
+            },
+            {
+              "title": "Alert id",
+              "value": "correlation_relay/alarm-1"
+            }
+          ]
+        },
+        {
+          "type": "TextBlock",
+          "wrap": true,
+          "isSubtle": true,
+          "size": "Small",
+          "text": "Source: observe-correlation-relay · Template glance"
+        }
+      ]
+    },
+    {
+      "type": "ActionSet",
+      "actions": [
+        {
+          "type": "Action.OpenUrl",
+          "title": "Runbook",
+          "url": "https://github.com/YOUR_ORG/healthcare-network-qoe/blob/main/infra/docs/ALERT_CORRELATION_RELAY.md",
+          "style": "positive"
+        },
+        {
+          "type": "Action.OpenUrl",
+          "title": "Open in Observe",
+          "url": "https://000000000000.observeinc.com/workspace/40000001/monitor-alert?alertId=<alarm_id>"
+        },
+        {
+          "type": "Action.ToggleVisibility",
+          "title": "Details",
+          "targetElements": [
+            "details"
+          ]
+        }
+      ]
+    }
+  ]
+}

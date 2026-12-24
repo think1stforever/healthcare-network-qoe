@@ -1,0 +1,26 @@
+@baseline_all <- @"Baseline" {
+  union @"Baseline_Wireless"
+}
+@baseline_slots <- @baseline_all {
+  filter slot != "*"
+}
+@baseline_groups <- @baseline_all {
+  filter slot = "*"
+}
+%{ for source in others ~}
+@${source.key} <- @"${source.input}" {
+${source.steps}
+}
+%{ endfor ~}
+<- @"${first.input}" {
+${first.steps}
+union ${join(", ", [for source in others : "@${source.key}"])}
+make_col bucket_end:_c_valid_to
+make_col slot:${slot}
+leftjoin on(rule_key = @baseline_slots.row_key and group_key = @baseline_slots.group_key and slot = @baseline_slots.slot), slot_value:@baseline_slots.baseline_value
+leftjoin on(rule_key = @baseline_groups.row_key and group_key = @baseline_groups.group_key), history_text:@baseline_groups.slot_history,
+  baseline_computed_at:@baseline_groups.computed_at
+make_col history_text:if(parse_isotime(baseline_computed_at) >= bucket_end - 3d, history_text, string_null())
+${judge}
+pick_col _c_valid_from, _c_valid_to, bucket_end, site_code, region, source, sub_type, rule_key, monitored, tests, failures, value, unit, baseline_value, slot_history, baseline_ready, floor, threshold, state, ready_minutes
+}

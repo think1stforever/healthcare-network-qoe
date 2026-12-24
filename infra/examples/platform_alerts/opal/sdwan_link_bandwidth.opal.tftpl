@@ -1,0 +1,53 @@
+@slots <- @"Baseline" {
+  filter row_key = "${row_key}" and slot != "*"
+}
+@groups <- @"Baseline" {
+  filter row_key = "${row_key}" and slot = "*" and parse_isotime(computed_at) >= query_end_time() - 3d
+}
+filter metric = "vceLinkTotRxBytes" or metric = "vceLinkTotTxbytes" or metric = "vceLinkCapacityBpsGaugeRx" or metric = "vceLinkCapacityBpsGaugeTx"
+make_col edge_name:string(labels.edge_name), link:string(labels.vceLinkName)
+filter not starts_with(edge_name, "LAB")
+make_col previous:window(lag(value, 1), group_by(edge_name, link, metric), order_by(timestamp))
+make_col reset:if((metric = "vceLinkTotRxBytes" or metric = "vceLinkTotTxbytes") and not is_null(previous) and value < previous, 1, 0)
+timechart ${bucket_minutes}m, rx_max:max(if(metric = "vceLinkTotRxBytes", value, float64_null())), rx_min:min(if(metric = "vceLinkTotRxBytes", value, float64_null())),
+  tx_max:max(if(metric = "vceLinkTotTxbytes", value, float64_null())), tx_min:min(if(metric = "vceLinkTotTxbytes", value, float64_null())),
+  rx_first:min(if(metric = "vceLinkTotRxBytes", timestamp, timestamp_null())), rx_last:max(if(metric = "vceLinkTotRxBytes", timestamp, timestamp_null())),
+  tx_first:min(if(metric = "vceLinkTotTxbytes", timestamp, timestamp_null())), tx_last:max(if(metric = "vceLinkTotTxbytes", timestamp, timestamp_null())),
+  rx_capacity_bps:avg(if(metric = "vceLinkCapacityBpsGaugeRx" and value > 0, value, float64_null())),
+  tx_capacity_bps:avg(if(metric = "vceLinkCapacityBpsGaugeTx" and value > 0, value, float64_null())),
+  rx_samples:sum(if(metric = "vceLinkTotRxBytes", 1, 0)), tx_samples:sum(if(metric = "vceLinkTotTxbytes", 1, 0)), resets:sum(reset),
+  group_by(edge_name, link)
+filter _c_valid_from >= query_end_time() - ${read_minutes}m
+filter _c_valid_to <= query_end_time() - ${ready_minutes}m
+make_col slot:strcat(if(format_time(_c_valid_from, 'Dy') = "Sat" or format_time(_c_valid_from, 'Dy') = "Sun", "we", "wd"), format_time(_c_valid_from, 'HH24')),
+  group_key:strcat(coalesce(string(edge_name), ""), "|", coalesce(string(link), ""))
+make_col bucket_end:_c_valid_to
+make_col bucket_rank:window(row_number(), group_by(edge_name, link), order_by(desc(bucket_end)))
+filter bucket_rank <= ${buckets}
+make_col rx_span_s:float64(rx_last - rx_first) / 1000000000.0, tx_span_s:float64(tx_last - tx_first) / 1000000000.0
+make_col rx_pct:if(rx_span_s > 0 and rx_capacity_bps > 0, 100.0 * (rx_max - rx_min) * 8.0 / rx_span_s / rx_capacity_bps, float64_null()),
+  tx_pct:if(tx_span_s > 0 and tx_capacity_bps > 0, 100.0 * (tx_max - tx_min) * 8.0 / tx_span_s / tx_capacity_bps, float64_null())
+make_col util_pct:if(rx_pct > tx_pct, rx_pct, tx_pct)
+make_col valid:resets = 0 and rx_samples >= ${min_samples} and tx_samples >= ${min_samples} and rx_span_s > 0 and tx_span_s > 0
+  and not is_null(rx_capacity_bps) and not is_null(tx_capacity_bps) and util_pct >= 0 and util_pct <= 100
+leftjoin on(group_key = @slots.group_key and slot = @slots.slot), slot_value:@slots.baseline_value
+leftjoin on(group_key = @groups.group_key), history_text:@groups.slot_history
+make_col slot_index:if(starts_with(slot, "we"), 24, 0) + int64(substring(slot, 2, 2))
+make_col slot_history:if(is_null(history_text), int64_null(), int64(substring(history_text, slot_index * 3, 3)))
+make_col trend_pct:coalesce(slot_value, 0.0) + ${margin_pct}
+make_col threshold_pct:if(coalesce(slot_history, 0) < ${min_history_buckets} or trend_pct >= ${threshold_pct}, ${threshold_pct}, if(trend_pct < ${min_pct}, ${min_pct}, trend_pct))
+statsby valid_buckets:sum(if(valid, 1, 0)), flagged_buckets:sum(if(valid and util_pct >= threshold_pct, 1, 0)),
+  newest_end:max(bucket_end), oldest_end:min(bucket_end),
+  lowest_util_pct:min(if(valid, util_pct, float64_null())), highest_util_pct:max(if(valid, util_pct, float64_null())),
+  highest_threshold_pct:max(threshold_pct),
+  capacity_mbps:max(if(rx_capacity_bps > tx_capacity_bps, rx_capacity_bps, tx_capacity_bps)) / 1000000.0,
+  group_by(edge_name, link)
+filter valid_buckets = ${buckets} and flagged_buckets = ${buckets}
+filter newest_end > query_end_time() - ${ready_minutes}m - ${bucket_minutes}m
+filter oldest_end >= newest_end - ${consecutive_minutes}m
+make_col highest_util_pct:round(highest_util_pct, 1)
+make_col site_code:substring(replace_regex(edge_name, /^staged_([0-9]+_)?/i, ""), 0, 7), sub_type:"bandwidth"
+lookup on(site_code = @"Sites".site_code), region:@"Sites".region
+make_col region:coalesce(region, "unknown")
+make_col summary:strcat("SD-WAN link ", edge_name, " | ", link, " (", site_code, "): at or above its threshold (up to ", string(round(highest_threshold_pct, 1)), "%: ${threshold_pct}%, or its slot p90 + ${margin_pct} points but at least ${min_pct}%) of its ", string(round(capacity_mbps, 0)), " Mbps capacity in the last ${buckets} ${bucket_minutes}-minute buckets (", string(round(lowest_util_pct, 1)), "% to ", string(round(highest_util_pct, 1)), "%)")
+pick_col edge_name, link, site_code, region, sub_type, valid_buckets, flagged_buckets, lowest_util_pct, highest_util_pct, highest_threshold_pct, capacity_mbps, summary

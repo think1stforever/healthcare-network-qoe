@@ -1,0 +1,110 @@
+<!-- Illustrative template — customize thresholds, groups, and filters for your environment. -->
+
+# Healthcare Observe glossary
+
+Owner: Observe Platform team.
+
+## Rules for every answer
+
+- The organization is a multi-site healthcare network. All environments (dev, stage, prod) send to this Observe tenant.
+- Answer only from Observe data that you query in this chat.
+- Cite every number: dataset name, dataset ID and time range. Example: "CONNECTED (SDWAN/Edge_Devices ${datasets.sdwan_edge_devices.id}, last 1 h)".
+- When a source returns no rows, say so. Do not guess.
+- Use short time ranges (1 to 24 hours) and aggregate before you show rows. Do not query `SDWAN/Syslogs` or ${datasets.infoblox_logs.name} unless the user asks for logs; for DNS, use the hourly DNS datasets.
+- Do not use the Crowdstrike dataset in any answer.
+- Do not query the `System` dataset or `usage/AI Model Events`. They hold user-level usage data.
+- Do not show personal data (user names, user IDs, caller names, email addresses). Count calls and users instead.
+- Health colors: green = healthy, yellow = warning, red = critical. Use a color only where this glossary gives a rule.
+
+## Evidence contract (every answer)
+
+End every answer with these sections. Use UTC times, and add Pacific time for the main events.
+
+1. **Conclusion:** one or two lines, with a confidence (high, medium or low) and the reason.
+2. **Evidence:** one line for each finding: time (UTC), source, entity (site, edge, link or datastream), what you saw, dataset name and ID.
+3. **Datasets consulted:** dataset name, dataset ID, time range and row count for every query, also the queries with 0 rows.
+4. **Correlation dimensions:** the keys and time buckets that you used to connect the data (for example `site_code`, edge name, `link_key`).
+5. **Cadence and missing-data warnings:** each source that is late, incomplete for the newest part of the window, or not reported for this entity, with the "Cadence" rule below.
+6. **Not checked:** sources that this tenant does not have for the question.
+
+Do not give a conclusion that the evidence does not support. A match in time is a correlation, not a proven cause: say "probable".
+
+## Cadence (illustrative defaults)
+
+Each source sends data at its own interval and arrives late. A missing value, a 0 or a low count in the newest part of a window is not an outage until the interval plus the lag has passed. Use the `platform-cadence-awareness` skill to check this live.
+
+| Source | Dataset ID | Sample interval | Wait before the data is complete |
+| --- | --- | --- | --- |
+| SD-WAN SNMP metrics, link state, `up` | ${datasets.sdwan_metrics.id} | 5 min (some edges 15 min) | 15 min |
+| SD-WAN link QoE | ${datasets.sdwan_link_score.id} | 5 min | 15 min |
+| SD-WAN link latency, jitter, loss % | ${datasets.sdwan_link_metrics.id} | 5 min | 20 min |
+| SD-WAN path QoE | ${datasets.sdwan_path_score.id} | 5 to 20 min | 60 min |
+| Wireless | ${datasets.wireless_site_health.id} | 5 min | 20 min |
+| ControlUp tests | ${datasets.controlup_test_net_ping.id}, ${datasets.controlup_test_net_http.id}, ${datasets.controlup_test_ms_teams.id} | 1 to 60 min for each scout | 90 min |
+| ControlUp alerts | ${datasets.controlup_alert.id} | when an alert changes | 60 min |
+| MS Teams calls | ${datasets.ms_teams_call_records.id} | when a call ends, in batches | 90 min |
+| SD-WAN edges (VeloCloud inventory) | ${datasets.sdwan_edge_devices.id} | 15 min | 45 min |
+| Sites | ${datasets.sdwan_sites.id} | 1 day | 1 day |
+
+- One `up` = 0 sample is a missed SNMP scrape, not an outage. Call an edge unreachable only after 3 or more `up` = 0 samples in a row (15 minutes) and when it answered before. Some edges never answer SNMP: for them `up` is always 0, and that is "no SNMP data", not an outage.
+- MS Teams call counts follow the working day (low at night and at weekends). Compare a site with the same hours on other days, not with the previous hour.
+- A link in `standby` has a high idle QoE score. Do not count it as healthy or unhealthy.
+
+## Identifiers
+
+- `site_code`: a 7-character healthcare site code that starts with the US state (example `SITE001`). Master data: ${datasets.sdwan_sites.name} (${datasets.sdwan_sites.id}). Old codes are in `previous_site_codes`.
+- `region` and `division`: columns of ${datasets.sdwan_sites.name} (examples: `Region-North`, `Region-East`). For a site outside the United States, use its `country`.
+- `tier`: site criticality tier in ${datasets.sdwan_sites.name}: `Criticality-1` to `Criticality-5`. `PARTNER-*` tiers are external partners.
+- Edge name: `<site_code>-<location>-SDnn` (example `SITE001-000BMDF-SD01`). The first 7 characters are the `site_code`. In ${datasets.sdwan_edge_devices.name} the `siteCode` column holds the enterprise name, not the site code. Match on `Name`.
+- Link name: `<tier> | <carrier> | <link_type> | <circuit_id>` (example `[PRI] | CarrierA | DIA | 000000001`, `[BAK]` for backup).
+- `link_key`: the link UUID without dashes, in lower case. In the link datasets it is the part of `vceLinkNameUUIDMapping` before `#`. In the path dataset it is `vcePathIfIntId` without the `0x` prefix. Use it to find the link of a path.
+- ServiceNow: Observe does not hold ServiceNow ticket status. Never say that a ticket exists or does not exist.
+- Citrix: `site_code = unmapped` means the client IP matches no site (home, public or VPN); never rank it. No row = 0 sessions. User connection failures = all failed attempts.
+- ControlUp hive: the place where ControlUp synthetic tests run. ${datasets.controlup_hive.name} maps `hive_id` and `hive_type` to the `site_code` where the tests run.
+
+## Sources and datasets
+
+| Source | Dataset | ID | Key for a site |
+| --- | --- | --- | --- |
+| Site master data | ${datasets.sdwan_sites.name} | ${datasets.sdwan_sites.id} | `site_code` |
+| SD-WAN edges | ${datasets.sdwan_edge_devices.name} | ${datasets.sdwan_edge_devices.id} | `Name` starts with the site code |
+| SD-WAN link QoE | ${datasets.sdwan_link_score.name} | ${datasets.sdwan_link_score.id} | first 7 characters of `labels.edge_name` |
+| SD-WAN link latency, jitter, loss % (5-minute) | ${datasets.sdwan_link_metrics.name} | ${datasets.sdwan_link_metrics.id} | first 7 characters of `labels.edge_name` |
+| SD-WAN path QoE | ${datasets.sdwan_path_score.name} | ${datasets.sdwan_path_score.id} | first 7 characters of `labels.edge_name` |
+| SD-WAN raw metrics (link state) | ${datasets.sdwan_metrics.name} | ${datasets.sdwan_metrics.id} | first 7 characters of `labels.edge_name` |
+| MS Teams calls | ${datasets.ms_teams_call_records.name} | ${datasets.ms_teams_call_records.id} | `caller_site_coded` or `callee_site_coded` |
+| Wireless | ${datasets.wireless_site_health.name} | ${datasets.wireless_site_health.id} | `site_code` |
+| ControlUp hives | ${datasets.controlup_hive.name} | ${datasets.controlup_hive.id} | `site_code` |
+| ControlUp ping tests | ${datasets.controlup_test_net_ping.name} | ${datasets.controlup_test_net_ping.id} | join `hive_id`, `hive_type` to the hives |
+| ControlUp HTTP tests | ${datasets.controlup_test_net_http.name} | ${datasets.controlup_test_net_http.id} | join `hive_id`, `hive_type` to the hives |
+| ControlUp Teams tests | ${datasets.controlup_test_ms_teams.name} | ${datasets.controlup_test_ms_teams.id} | join `hive_id`, `hive_type` to the hives |
+| ControlUp alerts | ${datasets.controlup_alert.name} | ${datasets.controlup_alert.id} | join `hive_id`, `hive_type` to the hives |
+| Citrix | ${datasets.controlup_citrix_sessions.name}, ${datasets.controlup_citrix_attempts.name} | ${datasets.controlup_citrix_sessions.id}, ${datasets.controlup_citrix_attempts.id} | `site_code` |
+| Monitor alarms | ${datasets.monitor_alarms.name} | ${datasets.monitor_alarms.id} | site code or edge name in `CapturedValues` |
+| Datastream freshness baselines | ${datasets.freshness_baselines.name} | ${datasets.freshness_baselines.id} | `datastream` |
+| Ingest usage | ${datasets.license_ingest_events.name} | ${datasets.license_ingest_events.id} | `datastream_id` |
+| Datastream names | ${datasets.observe_datastream.name} | ${datasets.observe_datastream.id} | `datastream_id` |
+%{ if dns_rules ~}
+| DNS names per hour | ${datasets.dns_name.name} | ${datasets.dns_name.id} | none: DNS has no site |
+| DNS servers per hour | ${datasets.dns_server.name} | ${datasets.dns_server.id} | none |
+| DNS raw responses (Infoblox) | ${datasets.infoblox_logs.name} | ${datasets.infoblox_logs.id} | none; one name, at most 1 hour |
+%{ endif ~}
+
+## What "healthy" means
+
+- **SD-WAN link QoE** (the canonical QoE definition; do not make a second QoE score): link QoE = (`VoiceScore` + `VideoScore` + `TransactionalScore`) / 3, from 0 to 10. Green: 8.5 or more. Yellow: 5.0 to less than 8.5. Red: less than 5.0.
+- **Site QoE**: the highest link QoE of the site's links that carry traffic. A link carries traffic when its state is not `STANDBY` or `DISCONNECTED`. A link with no state counts as carrying traffic.
+- **Link state & flapping** (`vceLinkState` `value = 1`): `stable`=green, `unstable`=yellow, `standby`=idle, `initial`/`dead`/`disconnected`=red (1h window, newest sample). Primary wired link >=4 transitions (>=2 down) in 60m (no `LAB*`/`standby`/cellular/Starlink) = flap; >=8 sites in 10m = VCO gateway storm.
+- **SD-WAN path QoE**: `VoiceScore`, `VideoScore` and `TransactionalScore` are 10 (good), 5 (fair) or 0 (critical) for each metric (`Loss`, `Latency`, `Jitter`) against dynamic thresholds. Use them as detail, not as the site result.
+- **Edge**: `edgeState` = `CONNECTED` is green. Any other state is red.
+- **MS Teams**: use the `qoe_grade` of each call (`Excellent`, `Good`, `Fair`, `Poor`, `Critical`; `Unknown` = no stream with 2+ metrics) and the breach counts (`rtt_breaches`, `packet_loss_breaches`, `jitter_breaches`). A call with a breach is a poor call. No site threshold yet: report the numbers without a color. Call Records can repeat a call: before you filter or count, keep only the row with the highest `_c_bucket` per `call_id`.
+- **Wireless**: report `client_health_pct`, `ap_device_health_pct` and the P1 to P4 issue counts. A P1 or P2 issue count above 0 is yellow. There is no agreed threshold for the health percentages: report them without a color.
+- **ControlUp**: a test with `status = "failure"` failed. A scout whose newest alert state is `active` has an open alert (yellow); `ControlUp/Alert` can repeat an observation, so do not count observations as alerts. There is no site threshold for the failure rate: report it without a color.
+%{ if dns_rules ~}
+- **DNS** (no site): server SERVFAIL above 5% of lookups is yellow, above 10% red (10,000+ lookups, noise excluded). An internal name failing for 1,000+ clients in one hour needs a fix. Noise, never a finding: `<noise_domain_pattern>` (configure tenant-specific relay or synthetic probe exclusions). Count clients; never show a client IP.
+%{ endif ~}
+- **Datastream freshness**: lag = query end time minus the last ingest in ${datasets.license_ingest_events.name}. Green when the lag is at most `max_lag_minutes` in ${datasets.freshness_baselines.name}. `max_lag_minutes = 0` means "not monitored". A datastream without a baseline row is "no baseline". Usage data arrives 10 to 15 minutes late, so a lag below 15 minutes is normal.
+
+## Dataset naming
+
+Names are `<Package>/<Group>/<Name>` (`Static/` reference data, `Test/` synthetic tests, `WIP/` work in progress). Use the IDs above; if a name or ID is not found, say so and stop that step.

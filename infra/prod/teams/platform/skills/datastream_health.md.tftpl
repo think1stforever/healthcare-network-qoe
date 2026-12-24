@@ -1,0 +1,58 @@
+<!-- Illustrative template — customize thresholds, groups, and filters for your environment. -->
+
+# platform-datastream-health: is our data arriving?
+
+Use this skill when the user asks whether Observe data is fresh, whether a datastream stopped, which datastream is late, or how much a datastream sends. With no datastream name, check all datastreams. With a name (for example `MS_Teams`), check only that one: add the line `filter datastream = "<DATASTREAM>"` at the end of **every** query below.
+
+## Step 1: Freshness for each datastream (24 hours)
+
+Dataset ${datasets.license_ingest_events.name} (${datasets.license_ingest_events.id}) as the main input. Add ${datasets.observe_datastream.name} (${datasets.observe_datastream.id}) as input `ds` and ${datasets.freshness_baselines.name} (${datasets.freshness_baselines.id}) as input `base`:
+
+```opal
+filter not is_null(datastream_id)
+statsby last_ingest:max(BUNDLE_TIMESTAMP), gib:sum(uncompressed_bytes) / 1073741824, observations:sum(num_observations), group_by(datastream_id)
+leftjoin on(datastream_id = @ds.datastream_id), datastream:@ds.name
+leftjoin on(datastream = @base.datastream), team:@base.team, max_lag_minutes:@base.max_lag_minutes
+make_col lag_minutes:(query_end_time() - last_ingest) / 1m
+make_col freshness:case(is_null(max_lag_minutes), "no baseline", max_lag_minutes = 0, "not monitored", lag_minutes > max_lag_minutes, "stale", true, "fresh")
+pick_col datastream, team, last_ingest, lag_minutes, max_lag_minutes, freshness, gib, observations
+sort desc(lag_minutes)
+```
+
+## Step 2: Datastreams with no ingest (24 hours)
+
+A datastream that sent nothing in 24 hours has no row in step 1. Run this on ${datasets.freshness_baselines.name} (${datasets.freshness_baselines.id}), with the same name filter as step 1:
+
+```opal
+pick_col datastream, team, max_lag_minutes
+```
+
+Compare only within the same scope as step 1. For each baseline datastream that is not in the step 1 result:
+
+- `max_lag_minutes` above 0: red, "no ingest in 24 hours".
+- `max_lag_minutes = 0`: "not monitored" (no color). This agrees with the Platform freshness alerts, which do not alert on a limit of 0.
+
+## Step 3: Volume, last 24 hours against the previous 24 hours (only when the user asks about volume)
+
+Run on ${datasets.license_ingest_events.name} (${datasets.license_ingest_events.id}) for 48 hours, with ${datasets.observe_datastream.name} (${datasets.observe_datastream.id}) as input `ds`, and with the same name filter:
+
+```opal
+filter not is_null(datastream_id)
+make_col day:if(BUNDLE_TIMESTAMP > query_end_time() - 24h, "last_24h", "previous_24h")
+statsby gib:sum(uncompressed_bytes) / 1073741824, group_by(datastream_id, day)
+leftjoin on(datastream_id = @ds.datastream_id), datastream:@ds.name
+pick_col datastream, day, gib
+```
+
+Report the two totals and the change in percent, with no color. The Platform volume alerts compare each hour with the same hour yesterday and last week; a daily total can hide a short drop. Say this when you report volume.
+
+## Answer format
+
+1. **Result:** one line, for example "9 of 14 datastreams are fresh, 0 are stale, 5 have no baseline".
+2. **Table:** datastream, team, color (green fresh, red stale or no ingest, no color for "no baseline" and "not monitored"), lag in minutes, limit in minutes, GiB in 24 hours.
+3. **Gaps:** the datastreams without a baseline or an owner team. Say that the Observe Platform team owns the baselines.
+4. **Evidence:** dataset name, dataset ID and time range of every query.
+
+Usage data arrives 10 to 15 minutes late. Do not call a lag of less than 15 minutes stale.
+
+${glossary}

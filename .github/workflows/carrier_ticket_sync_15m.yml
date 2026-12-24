@@ -1,0 +1,72 @@
+name: CTS Stability & Carrier Email Sync (15m)
+
+on:
+  schedule:
+    - cron: "2,17,32,47 * * * *"
+  workflow_dispatch:
+    inputs:
+      lookback_hours:
+        description: VCO transition lookback window in hours
+        required: false
+        type: string
+        default: "6"
+      backfill_days:
+        description: Optional multi-day VCO backfill days (0 for lookback mode)
+        required: false
+        type: string
+        default: "0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cts-stability-sync-15m
+  cancel-in-progress: false
+
+env:
+  SNOWFLAKE_ACCOUNT: ${{ vars.SNOWFLAKE_ACCOUNT }}
+  SNOWFLAKE_WAREHOUSE: NETOPS_WH_S
+
+jobs:
+  sync:
+    name: Sync CTS stability, Dataverse & carrier emails to Snowflake
+    if: ${{ vars.SNOWFLAKE_ACCOUNT != '' && vars.OBSERVE_DDL_ROLE != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+
+      - name: Install sync dependencies
+        shell: bash
+        run: |
+          if command -v uv >/dev/null 2>&1; then
+            uv pip install --system --quiet "snowflake-connector-python==4.8.0" "cryptography==44.0.2"
+          else
+            pip install --quiet "snowflake-connector-python==4.8.0" "cryptography==44.0.2"
+          fi
+
+      - name: Run CTS stability & carrier email sync
+        shell: bash
+        env:
+          SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_DDL_USERNAME_NONPROD }}
+          SNOWFLAKE_ROLE: ${{ vars.OBSERVE_DDL_ROLE }}
+          SNOWFLAKE_PRIVATE_KEY_PEM: ${{ secrets.SNOWFLAKE_DDL_PKEY_NONPROD }}
+          VCO_API_TOKEN: ${{ secrets.CTS_SDWAN_API_TOKEN }}
+          VCO_BASE_URL: ${{ vars.VCO_BASE_URL }}
+          VCO_ENTERPRISE_ID: ${{ vars.VCO_ENTERPRISE_ID }}
+          CTS_TICKET_API_URL: ${{ secrets.CTS_TICKET_API_URL }}
+          CTS_EMAIL_API_URL: ${{ secrets.CTS_EMAIL_API_URL }}
+          CTS_TICKET_API_KEY: ${{ secrets.CTS_TICKET_API_KEY }}
+          LOOKBACK_HOURS: ${{ inputs.lookback_hours || '6' }}
+          BACKFILL_DAYS: ${{ inputs.backfill_days || '0' }}
+        run: |
+          python3 apps/netops_console/sync_carrier_tickets.py \
+            --lookback-hours "${LOOKBACK_HOURS}" \
+            --backfill-days "${BACKFILL_DAYS}"

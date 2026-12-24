@@ -1,0 +1,13 @@
+key,name,grouping,input,bucket_minutes,min_samples,min_failure_pct,delta_pct,baseline_days,min_history_buckets,persistence_n,persistence_h,max_gap_buckets,lag_minutes,severity,action,owner_team,owner_approval_ref,shadow_until,ready_minutes,alarm_events,measure,baseline_factor,floor_by_sub_type,runs_per_hour,require_latest,fleet_min_groups
+controlup_service_failure,Platform/ControlUp Service Failure Trend,service,controlup_test_30m,30,5,20,10,30,8,3,4,6,20,warning,shadow,controlup,,2025-02-01,110,true,failure_pct,1,,1,true,10
+controlup_site_failure,Platform/ControlUp Site Failure Trend,site,controlup_test_30m,30,5,20,10,30,8,3,4,6,20,warning,shadow,controlup,,2025-02-01,110,true,failure_pct,1,,1,true,10
+controlup_region_failure,Platform/ControlUp Region Failure Trend,region,controlup_test_30m,30,5,20,10,30,8,3,4,6,20,warning,shadow,controlup,,2025-02-01,110,true,failure_pct,1,,1,true,10
+sdwan_edge_link_quality,Platform/SD-WAN Edge Link Quality Trend,sdwan_edge,sdwan_link_30m,30,5,20,10,30,8,3,3,6,25,warning,shadow,sdwan,,2025-02-01,25,true,failure_pct,1,,2,true,10
+sdwan_site_link_quality,Platform/SD-WAN Site Link Quality Trend,sdwan_site,sdwan_link_30m,30,5,20,10,30,8,3,3,6,25,warning,shadow,sdwan,,2025-02-01,25,true,failure_pct,1,,2,true,10
+ms_teams_site_poor_call,Platform/MS Teams Site Poor Call Trend,teams_site,ms_teams_site_quality_30m,30,5,20,10,30,8,2,3,6,20,warning,shadow,ms_teams,,2025-02-01,150,true,failure_pct,1,,2,false,0
+controlup_service_slow,Platform/ControlUp Service Slow Response Trend,service_latency,controlup_test_30m,30,5,20,10,30,8,3,4,6,20,warning,shadow,controlup,,2025-02-01,110,true,p95_latency_ms,1.5,net_http:500;net_ping:50,1,true,10
+citrix_site_failure,Platform/Citrix Site Connection Failure Trend,citrix_site,citrix_attempts_30m,30,5,20,10,30,8,3,4,6,20,warning,shadow,controlup,,2025-02-01,110,true,failure_pct,1,,1,true,10
+controlup_site_slow,Platform/ControlUp Site Slow Response Trend,site_latency,controlup_test_30m,30,5,20,10,30,8,3,4,6,20,warning,shadow,controlup,,2025-02-01,110,false,p95_latency_ms,1.5,net_http:500;net_ping:50,1,true,10
+controlup_site_tests,Platform/ControlUp Site Test Count Trend,site,controlup_test_30m,30,5,20,10,30,8,3,4,6,20,warning,shadow,controlup,,2025-02-01,110,false,count_low,0.5,,1,true,10
+citrix_site_sessions,Platform/Citrix Site Sessions Drop Trend,citrix_sessions_site,citrix_sessions_30m,30,5,20,10,30,8,3,3,6,20,warning,shadow,controlup,,2025-02-01,20,false,count_low,0.5,,2,true,10
+wireless_site_health,Platform/Wireless Site Health Trend,wireless_site,wireless_site_30m,30,5,20,10,30,8,3,3,6,20,warning,shadow,wireless,,2025-02-01,20,false,failure_pct,1,,2,true,10

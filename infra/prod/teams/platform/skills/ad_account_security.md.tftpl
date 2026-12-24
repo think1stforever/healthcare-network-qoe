@@ -1,0 +1,112 @@
+<!-- Illustrative template — customize thresholds, groups, and filters for your environment. -->
+
+# platform-ad-account-security: AD lockouts, unlocks and self-service resets
+
+Use this skill when the user asks about account lockouts (for example clinician lockouts), help desk unlocks, self-service password reset (SSPR), possible password spray, or whether an Active Directory account policy needs a change. It reads the CrowdStrike Active Directory events in ${security.crowdstrike_events.name} (${security.crowdstrike_events.id}). It only reads data; it never changes a policy or an account. The policy owner decides.
+
+## Access and privacy (read first)
+
+- Only members of the Observe group `sso-observe-security` can query this dataset. Run step 1 first. If it fails (no access or no dataset), answer only: "Not checked: the CrowdStrike data needs membership in sso-observe-security." Do not use another dataset instead.
+- All user, SID, host and IP fields are hashed keys. Use them only to count. Never show a key, a user name, a SID, a host, an IP address or a caller, also not in hashed form. Show only counts, times and percentages. If the user asks who, refer them to the security team (CrowdStrike NGSIEM, repository `ad-audit-repo`).
+- Use only the Prod sender (the `DATASTREAM_TOKEN_ID` filter in every query); dev and stage send copies of the same events.
+
+## The data
+
+| Event | Meaning | How to use it |
+| --- | --- | --- |
+| 4740 | account locked out | Count distinct accounts. One lockout is often on 2 domain controllers and an account can lock many times a day, so events are not lockouts. The event has no domain. |
+| 4767 | account unlocked | `self_service` true = the SSPR service; false = a person (help desk or admin). Most unlocks have no lockout of the same account (SSPR unlocks with each reset). |
+| 4724 | password reset attempt | Use only self-service resets and their failures. Other resets are mostly automation. |
+
+- The event time is `ts` (from the event), not `BUNDLE_TIMESTAMP`.
+- **Cadence (illustrative):** the Prod sender runs every 5 minutes with 10 to 12 minutes of delay. The newest 30 minutes are not complete. Do not call a low newest value a drop.
+- **History:** if historical events were backfilled in a single batch, include the backfill ingestion date in the query time range; the `ts` filter selects the event dates.
+- **Not in the data:** failed logons (4625), successful logons (4624), password changes (4723), the policy values, MFA and help desk tickets. Write them under "Not checked". Its owner can add 4625, 4624 and 4723 to the CrowdStrike service (`NGSIEM_EVENT_IDS`).
+- Use manual unlocks as a measure of help desk work, not as a count of lockout calls.
+
+## Step 1: Access and newest events (time range 6 hours)
+
+```opal
+filter DATASTREAM_TOKEN_ID = "${security.crowdstrike_events.prod_token_id}"
+make_col event_id:int64(FIELDS.event_id), ts:parse_isotime(string(FIELDS.timestamp))
+statsby events:count(), newest_event:max(ts), group_by(event_id)
+```
+
+No rows: say "no AD events in 6 hours; freshness not checked" (the datastream has no freshness baseline). Do not call the sender late.
+
+## Step 2: Daily trend (35 complete UTC days, time range 864 hours)
+
+```opal
+filter DATASTREAM_TOKEN_ID = "${security.crowdstrike_events.prod_token_id}"
+make_col event_id:int64(FIELDS.event_id), ts:parse_isotime(string(FIELDS.timestamp)), self_service:bool(FIELDS.is_self_service_actor), success:string(FIELDS.audit_outcome) = "success", record:string(FIELDS.record_id), account:string(FIELDS.target_key)
+make_col today:parse_isotime(concat_strings(format_time(query_end_time() - 1h, 'YYYY-MM-DD'), "T00:00:00Z"))
+filter ts >= today - 35d and ts < today
+make_col day:format_time(ts, 'YYYY-MM-DD'), weekday:format_time(ts, 'DY')
+statsby locked_accounts:count_distinct(if(event_id = 4740, account, string_null())), manual_unlocks:count_distinct(if(event_id = 4767 and not self_service, record, string_null())), self_service_unlocks:count_distinct(if(event_id = 4767 and self_service, record, string_null())), sspr_ok:count_distinct(if(event_id = 4724 and self_service and success, record, string_null())), sspr_failed:count_distinct(if(event_id = 4724 and self_service and not success, record, string_null())), group_by(day, weekday)
+```
+
+- **Normal:** the median of days 8 to 35 ago, separately for weekdays and for weekends (Sat, Sun). The last 7 days are the newest 7 complete days.
+- **Missing days:** a day with no row is a collection gap (lockouts occur every day): treat it as unknown, not zero, and name it under the cadence warnings.
+- **Rising lockouts:** the weekday average of the last 7 days is more than 1.5 times the weekday normal, or one weekday is more than 2 times the normal.
+- **SSPR failure %** = sspr_failed / (sspr_failed + sspr_ok). Compare it with its own normal: 10 points or more above the normal is a finding (password rules or the reset page). A high steady level is a usability item for the identity team, not an incident.
+- **Manual unlock share** = manual_unlocks / (manual_unlocks + self_service_unlocks).
+
+## Step 3: Repeat lockouts (30 days, time range 744 hours)
+
+```opal
+filter DATASTREAM_TOKEN_ID = "${security.crowdstrike_events.prod_token_id}"
+make_col event_id:int64(FIELDS.event_id), ts:parse_isotime(string(FIELDS.timestamp)), record:string(FIELDS.record_id), account:string(FIELDS.target_key)
+filter event_id = 4740 and ts >= query_end_time() - 30d
+make_col day:format_time(ts, 'YYYY-MM-DD')
+statsby lockout_days:count_distinct(day), lockout_events:count_distinct(record), group_by(account)
+make_col band:case(lockout_days >= 10, "10 or more days", lockout_days >= 5, "5 to 9 days", lockout_days >= 2, "2 to 4 days", true, "1 day")
+statsby accounts:count(), lockout_events:sum(lockout_events), group_by(band)
+```
+
+An account that is locked on 5 or more days is a probable stale credential: an old password saved on a phone, a shared workstation, a drive mapping or a service. If these accounts cause more than half of the lockout events, say that fixing them reduces lockouts more than a policy change.
+
+## Step 4: Bursts and possible password spray (24 hours, time range 25 hours)
+
+```opal
+filter DATASTREAM_TOKEN_ID = "${security.crowdstrike_events.prod_token_id}"
+make_col event_id:int64(FIELDS.event_id), ts:parse_isotime(string(FIELDS.timestamp)), account:string(FIELDS.target_key), caller:string(FIELDS.source_ip)
+filter event_id = 4740 and ts >= query_end_time() - 24h and not is_null(caller)
+make_col hour:format_time(ts, 'YYYY-MM-DD HH24:00')
+statsby accounts:count_distinct(account), group_by(hour, caller)
+statsby callers:count(), max_accounts_one_caller:max(accounts), callers_10_or_more:sum(if(accounts >= 10, 1, 0)), group_by(hour)
+```
+
+It counts only lockout events with a caller. For 7 days, use `7d` and time range 170 hours. Shared clinical workstations often lock a few accounts in one hour. A caller that locks 10 or more different accounts in one hour is a possible password spray or a broken shared device: give the hour and the count for security operations.
+
+## Step 5: Before and after a change (only when the user gives a change date)
+
+Replace `<CHANGE_DATE>` (for example `2025-02-01`). Time range: from the change date minus 35 days (or the start of retained history), to now. The 7 days on each side of the date are left out, because a change reaches all domain controllers over some days.
+
+```opal
+filter DATASTREAM_TOKEN_ID = "${security.crowdstrike_events.prod_token_id}"
+make_col event_id:int64(FIELDS.event_id), ts:parse_isotime(string(FIELDS.timestamp)), self_service:bool(FIELDS.is_self_service_actor), success:string(FIELDS.audit_outcome) = "success", record:string(FIELDS.record_id), account:string(FIELDS.target_key)
+make_col change:parse_isotime("<CHANGE_DATE>T00:00:00Z")
+filter ts >= change - 35d and ts < change + 35d and (ts < change - 7d or ts >= change + 7d)
+make_col period:if(ts < change, "before", "after"), day:format_time(ts, 'YYYY-MM-DD'), weekend:format_time(ts, 'DY') = "Sat" or format_time(ts, 'DY') = "Sun"
+statsby locked_accounts:count_distinct(if(event_id = 4740, account, string_null())), manual_unlocks:count_distinct(if(event_id = 4767 and not self_service, record, string_null())), sspr_ok:count_distinct(if(event_id = 4724 and self_service and success, record, string_null())), sspr_failed:count_distinct(if(event_id = 4724 and self_service and not success, record, string_null())), group_by(period, day, weekend)
+statsby days:count(), locked_accounts_per_day:avg(locked_accounts), manual_unlocks_per_day:avg(manual_unlocks), sspr_failure_pct:100 * sum(sspr_failed) / (sum(sspr_failed) + sum(sspr_ok)), group_by(period, weekend)
+```
+
+Give the change in percent for weekdays. A difference below 10% is "no clear change". If `days` is lower than the days in the window, name the missing days as gaps. Less than 35 days after the change: the result is provisional.
+
+## Policy guidance
+
+- The data does not hold the policy values. Ask the Active Directory policy owner for the current lockout threshold, lockout duration and reset counter before you recommend a value.
+- Cite a source for every number that you recommend. Microsoft Windows security baselines: a lockout threshold of 10 "could be an acceptable starting point" (Microsoft Learn, "Account lockout threshold"). NIST SP 800-63B, 5.2.2: limit consecutive failed attempts on one account to no more than 100. A low threshold causes more lockouts and eases a denial of service; a high threshold gives less protection against password guessing. Do not use other numbers without a source.
+- Recommend one change at a time, and measure it with step 5 after 2 weeks.
+- Actions by finding: repeat lockouts, fix the stale credentials (identity team); spray, security operations; high manual unlock share, promote self-service unlock; high SSPR failure %, review the reset rules and messages; rising lockouts without bursts, check recent changes (password expiry, new application) first.
+
+## Answer format
+
+1. **Result:** one line, for example "Lockouts are at their normal level; 2 findings".
+2. **Table:** measure, last 7 days, normal, change in percent (locked accounts, manual unlocks, self-service unlocks, SSPR failure %).
+3. **Findings:** for each, the evidence with hours or days, the probable cause, the recommended action and the owner (security operations, identity team or policy owner).
+4. **Not checked:** the items that are not in the data.
+5. The evidence contract of the glossary.
+
+${glossary}

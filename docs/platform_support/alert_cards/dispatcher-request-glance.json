@@ -1,0 +1,45 @@
+{
+  "channel": "Active Alerts",
+  "source": "observe-monitor-v2-router",
+  "kind": "alert",
+  "template": "glance",
+  "audience": "mc-action",
+  "severity": "medium",
+  "platform": "Clinical Portal",
+  "title": "Clinical portal grid is not loading (test from Cloud Region 1)",
+  "ask": "Open the clinical portal in a browser. If the grid does not load, follow the runbook and contact the platform on-call.",
+  "since": "2025-01-15T18:42:11Z",
+  "facts": [
+    {
+      "name": "Check",
+      "value": "Grid load (browser)"
+    },
+    {
+      "name": "Failing",
+      "value": "2 of the last 3 tests"
+    }
+  ],
+  "details": [
+    {
+      "name": "Scout",
+      "value": "Clinical Portal - Grid Load - CLOUD1 (10001)"
+    },
+    {
+      "name": "Hive",
+      "value": "1001 CLOUD1"
+    },
+    {
+      "name": "Failed step",
+      "value": "Wait for '.MuiDataGrid-row': timeout after 25 s"
+    },
+    {
+      "name": "Rule",
+      "value": "2 of the last 3 arrived runs failed (4 h window)"
+    }
+  ],
+  "runbook_url": "https://github.com/YOUR_ORG/healthcare-network-qoe/blob/main/infra/docs/ALERT_CORRELATION_RELAY.md",
+  "link": "https://000000000000.observeinc.com/workspace/40000001/monitor-alert?alertId=<alarm_id>",
+  "link_title": "Open in Observe",
+  "alert_id": "observe/alarm/example-alarm-id",
+  "status": "open"
+}

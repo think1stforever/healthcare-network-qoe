@@ -1,0 +1,570 @@
+[
+ {
+  "id": "stage-8g867bgf",
+  "input": [
+   {
+    "inputName": "SDWAN/Prometheus Metrics",
+    "inputRole": "Data",
+    "datasetId": "41000001",
+    "datasetPath": null,
+    "stageId": null
+   }
+  ],
+  "params": null,
+  "layout": {
+   "cardLinks": [],
+   "dataLinks": [],
+   "dataTableViewState": {
+    "autoExpandColumnWidth": false,
+    "cellValuePresentation": [],
+    "columnOrderOverride": [
+     [
+      0,
+      "valid_from"
+     ],
+     [
+      1,
+      "valid_to"
+     ]
+    ],
+    "columnVisibility": [],
+    "columnWidths": [],
+    "defaultColumnWidth": 70,
+    "disableFixedLeftColumns": false,
+    "minColumnWidth": 60,
+    "preserveCellAndRowSelection": true,
+    "rowHeights": [],
+    "selection": {
+     "cells": {},
+     "columnSelectSequence": [],
+     "columns": {},
+     "highlightState": {},
+     "rows": {},
+     "selectionType": "table"
+    },
+    "tableWidth": 1636,
+    "viewType": "Auto"
+   },
+   "disableOutput": false,
+   "hasCustomTimeOverride": false,
+   "index": 0,
+   "inputList": [
+    {
+     "datasetId": "41000001",
+     "id": "query-input-kxldjy6e",
+     "inputName": "SDWAN/Prometheus Metrics",
+     "inputRole": "Data",
+     "isUserInput": true
+    }
+   ],
+   "isInternal": false,
+   "label": "Link TX",
+   "managers": [
+    {
+     "id": "ux4qz0fl",
+     "isDisabled": false,
+     "type": "Vis",
+     "vegaVis": {
+      "colorConfig": {
+       "config": {
+        "colorMapping": [
+         {
+          "color": "",
+          "key": ""
+         }
+        ]
+       }
+      },
+      "legend": {
+       "type": "list",
+       "visible": true
+      },
+      "lineConfig": {
+       "areaFillType": "TranslucentFill"
+      },
+      "type": "LineChart",
+      "x": "valid_from",
+      "xConfig": {
+       "valueFormat": {
+        "notation": "compact"
+       }
+      },
+      "y": [
+       "value"
+      ],
+      "yConfig": {
+       "show": true,
+       "valueFormat": {
+        "options": {
+         "notation": "compact"
+        }
+       }
+      }
+     }
+    }
+   ],
+   "queryPresentation": {
+    "initialRollupFilter": {
+     "mode": "Last"
+    },
+    "rollup": {}
+   },
+   "serializable": true,
+   "stageTimeRange": {
+    "display": "Past 4 hours",
+    "endTime": null,
+    "millisFromCurrentTime": 14400000,
+    "originalDisplay": "Past 4 hours",
+    "startTime": null,
+    "timeRangeInfo": {
+     "key": "PRESETS",
+     "name": "Presets",
+     "presetType": "PAST_4_HOURS"
+    }
+   },
+   "steps": [
+    {
+     "customName": "Input",
+     "customSummary": "SDWAN/Prometheus Metrics",
+     "id": "step-ahkpjyf2",
+     "index": 0,
+     "isPinned": false,
+     "opal": [],
+     "type": "InputStep"
+    },
+    {
+     "customSummary": "",
+     "id": "step-esrn6ib6",
+     "index": 1,
+     "isPinned": false,
+     "opal": [
+      "@LOSS_SQ <- @\"SDWAN/Prometheus Metrics\"{",
+      "    filter string(labels.edge_name) = $EdgeName ",
+      "        or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\")",
+      "        ",
+      "    align 5m, ",
+      "      value: ((avg(m(\"vceLinkTxLostPktGauge\"))/avg(m(\"vceLinkTotTxPkts\")))*100)",
+      "    ",
+      "    make_col vceLinkName:string(labels.vceLinkName)",
+      "    ",
+      "    aggregate value:sum(value), group_by(vceLinkName)",
+      "    ",
+      "    filter $Metric_Type = \"Loss\"",
+      "}",
+      "",
+      "@LATENCY_SQ <- @\"SDWAN/Prometheus Metrics\"{",
+      "    filter string(labels.edge_name) = $EdgeName ",
+      "        or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\")",
+      "    align 5m, ",
+      "      value: avg(m(\"vceLinkTxLatencyGauge\"))",
+      "    ",
+      "    make_col vceLinkName:string(labels.vceLinkName)",
+      "    ",
+      "    aggregate value:sum(value), group_by(vceLinkName)",
+      "",
+      "    filter $Metric_Type = \"Latency\" or is_null($Metric_Type)",
+      "}",
+      "",
+      "@JITT_SQ <- @\"SDWAN/Prometheus Metrics\"{",
+      "    filter string(labels.edge_name) = $EdgeName ",
+      "        or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\")",
+      "        ",
+      "    align 5m,",
+      "      value: avg(m(\"vceLinkTxJitterGauge\"))",
+      "        ",
+      "    make_col vceLinkName:string(labels.vceLinkName)",
+      "    ",
+      "    aggregate value:sum(value), group_by(vceLinkName)",
+      "    ",
+      "    filter $Metric_Type = \"Jitter\"",
+      "}",
+      "",
+      "@UNION_SQ <- @JITT_SQ{",
+      "    union @LOSS_SQ, @LATENCY_SQ",
+      "    aggregate value: any_not_null(value), group_by(vceLinkName)",
+      "}",
+      "",
+      "<- @UNION_SQ{}"
+     ],
+     "type": "unknown"
+    }
+   ],
+   "type": "table",
+   "viewModel": {
+    "aiQueryGenerationMode": false,
+    "builderOpalTab": "OPAL",
+    "inspectRailCollapsed": true,
+    "inspectRailPinned": false,
+    "inspectRailWidth": 640,
+    "railCollapseState": {
+     "inputsOutputs": false,
+     "minimap": false,
+     "note": true,
+     "script": true
+    },
+    "showTimeRuler": true,
+    "stageOutputHeight": 23.218673218673217,
+    "stageTab": "vis",
+    "thumbnailId": "somfc6w3"
+   }
+  },
+  "pipeline": "@LOSS_SQ <- @\"SDWAN/Prometheus Metrics\"{\n    filter string(labels.edge_name) = $EdgeName \n        or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\")\n        \n    align 5m, \n      value: ((avg(m(\"vceLinkTxLostPktGauge\"))/avg(m(\"vceLinkTotTxPkts\")))*100)\n    \n    make_col vceLinkName:string(labels.vceLinkName)\n    \n    aggregate value:sum(value), group_by(vceLinkName)\n    \n    filter $Metric_Type = \"Loss\"\n}\n\n@LATENCY_SQ <- @\"SDWAN/Prometheus Metrics\"{\n    filter string(labels.edge_name) = $EdgeName \n        or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\")\n    align 5m, \n      value: avg(m(\"vceLinkTxLatencyGauge\"))\n    \n    make_col vceLinkName:string(labels.vceLinkName)\n    \n    aggregate value:sum(value), group_by(vceLinkName)\n\n    filter $Metric_Type = \"Latency\" or is_null($Metric_Type)\n}\n\n@JITT_SQ <- @\"SDWAN/Prometheus Metrics\"{\n    filter string(labels.edge_name) = $EdgeName \n        or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\")\n        \n    align 5m,\n      value: avg(m(\"vceLinkTxJitterGauge\"))\n        \n    make_col vceLinkName:string(labels.vceLinkName)\n    \n    aggregate value:sum(value), group_by(vceLinkName)\n    \n    filter $Metric_Type = \"Jitter\"\n}\n\n@UNION_SQ <- @JITT_SQ{\n    union @LOSS_SQ, @LATENCY_SQ\n    aggregate value: any_not_null(value), group_by(vceLinkName)\n}\n\n<- @UNION_SQ{}"
+ },
+ {
+  "id": "stage-jujccw8i",
+  "input": [
+   {
+    "inputName": "SDWAN/Prometheus Metrics",
+    "inputRole": "Data",
+    "datasetId": "41000001",
+    "datasetPath": null,
+    "stageId": null
+   }
+  ],
+  "params": null,
+  "layout": {
+   "cardLinks": [],
+   "dataLinks": [],
+   "dataTableViewState": {
+    "autoExpandColumnWidth": false,
+    "cellValuePresentation": [],
+    "columnOrderOverride": [
+     [
+      0,
+      "valid_from"
+     ],
+     [
+      1,
+      "valid_to"
+     ]
+    ],
+    "columnVisibility": [],
+    "columnWidths": [],
+    "defaultColumnWidth": 70,
+    "disableFixedLeftColumns": false,
+    "minColumnWidth": 60,
+    "preserveCellAndRowSelection": true,
+    "rowHeights": [],
+    "selection": {
+     "cells": {},
+     "columnSelectSequence": [],
+     "columns": {},
+     "highlightState": {},
+     "rows": {},
+     "selectionType": "table"
+    },
+    "tableWidth": 1636,
+    "viewType": "Auto"
+   },
+   "disableOutput": false,
+   "hasCustomTimeOverride": false,
+   "index": 1,
+   "inputList": [
+    {
+     "datasetId": "41000001",
+     "id": "query-input-kxldjy6e",
+     "inputName": "SDWAN/Prometheus Metrics",
+     "inputRole": "Data",
+     "isUserInput": true
+    }
+   ],
+   "isInternal": false,
+   "label": "Link RX",
+   "managers": [
+    {
+     "id": "7mlj8lwr",
+     "isDisabled": false,
+     "type": "Vis",
+     "vegaVis": {
+      "colorConfig": {
+       "config": {
+        "colorMapping": [
+         {
+          "color": "",
+          "key": ""
+         }
+        ]
+       }
+      },
+      "legend": {
+       "type": "list",
+       "visible": true
+      },
+      "lineConfig": {
+       "areaFillType": "TranslucentFill"
+      },
+      "type": "LineChart",
+      "x": "valid_from",
+      "xConfig": {
+       "valueFormat": {
+        "notation": "compact"
+       }
+      },
+      "y": [
+       "value"
+      ],
+      "yConfig": {
+       "show": true,
+       "valueFormat": {
+        "options": {
+         "notation": "compact"
+        }
+       }
+      }
+     }
+    }
+   ],
+   "queryPresentation": {
+    "initialRollupFilter": {
+     "mode": "Last"
+    },
+    "rollup": {}
+   },
+   "serializable": true,
+   "stageTimeRange": {
+    "display": "Past 4 hours",
+    "endTime": null,
+    "millisFromCurrentTime": 14400000,
+    "originalDisplay": "Past 4 hours",
+    "startTime": null,
+    "timeRangeInfo": {
+     "key": "PRESETS",
+     "name": "Presets",
+     "presetType": "PAST_4_HOURS"
+    }
+   },
+   "steps": [
+    {
+     "customName": "Input",
+     "customSummary": "SDWAN/Prometheus Metrics",
+     "id": "step-k57cyu31",
+     "index": 0,
+     "isPinned": false,
+     "opal": [],
+     "type": "InputStep"
+    },
+    {
+     "customSummary": "",
+     "id": "step-or47t9sv",
+     "index": 1,
+     "isPinned": false,
+     "opal": [
+      "@LOSS_SQ <- @\"SDWAN/Prometheus Metrics\"{",
+      "    filter string(labels.edge_name) = $EdgeName ",
+      "        or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\")",
+      "        ",
+      "    align 5m, ",
+      "      value: ((avg(m(\"vceLinkRxLostPktGauge\"))/avg(m(\"vceLinkTotRxPkts\")))*100)",
+      "    ",
+      "    make_col vceLinkName:string(labels.vceLinkName)",
+      "    ",
+      "    aggregate value:sum(value), group_by(vceLinkName)",
+      "    ",
+      "    filter $Metric_Type = \"Loss\"",
+      "}",
+      "",
+      "@LATENCY_SQ <- @\"SDWAN/Prometheus Metrics\"{",
+      "    filter string(labels.edge_name) = $EdgeName ",
+      "        or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\")",
+      "    align 5m, ",
+      "      value: avg(m(\"vceLinkRxLatencyGauge\"))",
+      "    ",
+      "    make_col vceLinkName:string(labels.vceLinkName)",
+      "    ",
+      "    aggregate value:sum(value), group_by(vceLinkName)",
+      "",
+      "    filter $Metric_Type = \"Latency\" or is_null($Metric_Type)",
+      "}",
+      "",
+      "@JITT_SQ <- @\"SDWAN/Prometheus Metrics\"{",
+      "    filter string(labels.edge_name) = $EdgeName ",
+      "        or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\")",
+      "        ",
+      "    align 5m,",
+      "      value: avg(m(\"vceLinkRxJitterGauge\"))",
+      "        ",
+      "    make_col vceLinkName:string(labels.vceLinkName)",
+      "    ",
+      "    aggregate value:sum(value), group_by(vceLinkName)",
+      "    ",
+      "    filter $Metric_Type = \"Jitter\"",
+      "}",
+      "",
+      "@UNION_SQ <- @JITT_SQ{",
+      "    union @LOSS_SQ, @LATENCY_SQ",
+      "    aggregate value: any_not_null(value), group_by(vceLinkName)",
+      "}",
+      "",
+      "<- @UNION_SQ{}"
+     ],
+     "type": "unknown"
+    }
+   ],
+   "type": "table",
+   "viewModel": {
+    "aiQueryGenerationMode": false,
+    "builderOpalTab": "OPAL",
+    "inspectRailCollapsed": true,
+    "inspectRailPinned": false,
+    "inspectRailWidth": 640,
+    "railCollapseState": {
+     "inputsOutputs": false,
+     "minimap": false,
+     "note": true,
+     "script": true
+    },
+    "showTimeRuler": true,
+    "stageOutputHeight": 23.218673218673217,
+    "stageTab": "vis",
+    "thumbnailId": "r3pxlnmb"
+   }
+  },
+  "pipeline": "@LOSS_SQ <- @\"SDWAN/Prometheus Metrics\"{\n    filter string(labels.edge_name) = $EdgeName \n        or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\")\n        \n    align 5m, \n      value: ((avg(m(\"vceLinkRxLostPktGauge\"))/avg(m(\"vceLinkTotRxPkts\")))*100)\n    \n    make_col vceLinkName:string(labels.vceLinkName)\n    \n    aggregate value:sum(value), group_by(vceLinkName)\n    \n    filter $Metric_Type = \"Loss\"\n}\n\n@LATENCY_SQ <- @\"SDWAN/Prometheus Metrics\"{\n    filter string(labels.edge_name) = $EdgeName \n        or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\")\n    align 5m, \n      value: avg(m(\"vceLinkRxLatencyGauge\"))\n    \n    make_col vceLinkName:string(labels.vceLinkName)\n    \n    aggregate value:sum(value), group_by(vceLinkName)\n\n    filter $Metric_Type = \"Latency\" or is_null($Metric_Type)\n}\n\n@JITT_SQ <- @\"SDWAN/Prometheus Metrics\"{\n    filter string(labels.edge_name) = $EdgeName \n        or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\")\n        \n    align 5m,\n      value: avg(m(\"vceLinkRxJitterGauge\"))\n        \n    make_col vceLinkName:string(labels.vceLinkName)\n    \n    aggregate value:sum(value), group_by(vceLinkName)\n    \n    filter $Metric_Type = \"Jitter\"\n}\n\n@UNION_SQ <- @JITT_SQ{\n    union @LOSS_SQ, @LATENCY_SQ\n    aggregate value: any_not_null(value), group_by(vceLinkName)\n}\n\n<- @UNION_SQ{}"
+ },
+ {
+  "id": "stage-1ffpky8q",
+  "input": [
+   {
+    "inputName": "SDWAN/QoE/Path_Score/Prod",
+    "inputRole": "Data",
+    "datasetId": "${path_score_id}",
+    "datasetPath": null,
+    "stageId": null
+   }
+  ],
+  "params": null,
+  "layout": {
+   "cardLinks": [],
+   "dataLinks": [],
+   "dataTableViewState": {
+    "autoExpandColumnWidth": false,
+    "cellValuePresentation": [],
+    "columnOrderOverride": [
+     [
+      0,
+      "valid_from"
+     ],
+     [
+      1,
+      "valid_to"
+     ]
+    ],
+    "columnVisibility": [
+     [
+      "labels",
+      true
+     ],
+     [
+      "metric_direction",
+      true
+     ],
+     [
+      "metric_type",
+      true
+     ]
+    ],
+    "columnWidths": [],
+    "defaultColumnWidth": 70,
+    "disableFixedLeftColumns": false,
+    "minColumnWidth": 60,
+    "preserveCellAndRowSelection": true,
+    "rowHeights": [],
+    "selection": {
+     "cells": {},
+     "columnSelectSequence": [],
+     "columns": {},
+     "highlightState": {},
+     "rows": {},
+     "selectionType": "table"
+    },
+    "tableWidth": 1284,
+    "viewType": "Auto"
+   },
+   "disableOutput": false,
+   "hasCustomTimeOverride": false,
+   "index": 2,
+   "inputList": [
+    {
+     "datasetId": "${path_score_id}",
+     "id": "query-input-b5lht7ec",
+     "inputName": "SDWAN/QoE/Path_Score/Prod",
+     "inputRole": "Data",
+     "isUserInput": true
+    }
+   ],
+   "isInternal": false,
+   "label": "edgenames",
+   "managers": [],
+   "queryPresentation": {
+    "initialRollupFilter": {
+     "mode": "Last"
+    },
+    "linkify": true,
+    "loadEverything": false,
+    "progressive": true,
+    "resultKinds": [
+     "ResultKindSchema",
+     "ResultKindData",
+     "ResultKindColumnStats",
+     "ResultKindVolumeStats",
+     "ResultKindProgress"
+    ],
+    "rollup": {}
+   },
+   "renderType": "TABLE",
+   "serializable": true,
+   "stageTimeRange": {
+    "display": "Past 4 hours",
+    "endTime": null,
+    "millisFromCurrentTime": 14400000,
+    "originalDisplay": "Past 4 hours",
+    "startTime": null,
+    "timeRangeInfo": {
+     "key": "PRESETS",
+     "name": "Presets",
+     "presetType": "PAST_4_HOURS"
+    }
+   },
+   "steps": [
+    {
+     "customName": "Input",
+     "customSummary": "SDWAN/QoE/Path_Score/Prod",
+     "id": "step-a0jvplco",
+     "index": 0,
+     "isPinned": false,
+     "opal": [],
+     "type": "InputStep"
+    },
+    {
+     "customSummary": "",
+     "id": "step-84u6pxmr",
+     "index": 1,
+     "isPinned": false,
+     "opal": [
+      "make_col edge_name:string(labels.edge_name)",
+      "statsby group_by(edge_name)"
+     ],
+     "type": "unknown"
+    }
+   ],
+   "type": "table",
+   "viewModel": {
+    "aiQueryGenerationMode": false,
+    "builderOpalTab": "OPAL",
+    "inspectRailCollapsed": true,
+    "inspectRailPinned": false,
+    "inspectRailWidth": 640,
+    "railCollapseState": {
+     "inputsOutputs": false,
+     "minimap": false,
+     "note": true,
+     "script": true
+    },
+    "showTimeRuler": true,
+    "stageTab": "table",
+    "thumbnailId": "03u8030w"
+   }
+  },
+  "pipeline": "make_col edge_name:string(labels.edge_name)\nstatsby group_by(edge_name)"
+ }
+]

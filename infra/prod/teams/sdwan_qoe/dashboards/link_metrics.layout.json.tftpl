@@ -1,0 +1,138 @@
+{
+ "autoPack": true,
+ "gridLayout": {
+  "sections": [
+   {
+    "card": {
+     "cardType": "section",
+     "closed": false,
+     "title": "Dashboard content"
+    },
+    "items": [
+     {
+      "card": {
+       "cardType": "parameter",
+       "parameterId": "Metric_Type"
+      },
+      "layout": {
+       "h": 4,
+       "resizeHandles": [
+        "e",
+        "w"
+       ],
+       "w": 4,
+       "x": 4,
+       "y": 0
+      }
+     },
+     {
+      "card": {
+       "cardType": "parameter",
+       "parameterId": "EdgeName"
+      },
+      "layout": {
+       "h": 4,
+       "resizeHandles": [
+        "e",
+        "w"
+       ],
+       "w": 4,
+       "x": 0,
+       "y": 0
+      }
+     },
+     {
+      "card": {
+       "cardType": "stage",
+       "stageId": "stage-8g867bgf"
+      },
+      "layout": {
+       "h": 13,
+       "w": 12,
+       "x": 0,
+       "y": 4
+      }
+     },
+     {
+      "card": {
+       "cardType": "stage",
+       "stageId": "stage-jujccw8i"
+      },
+      "layout": {
+       "h": 13,
+       "w": 12,
+       "x": 0,
+       "y": 17
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "stageListLayout": {
+  "isModified": false,
+  "parameters": [
+   {
+    "allowEmpty": true,
+    "customEmptyValueLabel": "Latency",
+    "defaultValue": {
+     "string": "Latency"
+    },
+    "emptyValueEncoding": "null",
+    "emptyValueLabelOption": "Custom",
+    "id": "Metric_Type",
+    "name": "Metric Type",
+    "source": "CustomData",
+    "sourceCustomData": [
+     [
+      "Latency",
+      "Latency"
+     ],
+     [
+      "Loss",
+      "Loss"
+     ],
+     [
+      "Jitter",
+      "Jitter"
+     ]
+    ],
+    "valueKind": {
+     "type": "STRING"
+    },
+    "viewType": "single-select"
+   },
+   {
+    "allowEmpty": true,
+    "customEmptyValueLabel": "SITE002-0001MDF-SD01",
+    "defaultValue": {
+     "string": "SITE003-000001A-SD01"
+    },
+    "emptyValueEncoding": "null",
+    "emptyValueLabelOption": "Custom",
+    "id": "EdgeName",
+    "name": "Edge",
+    "source": "Stage",
+    "sourceColumnId": "edge_name",
+    "sourceStageId": "stage-1ffpky8q",
+    "valueKind": {
+     "type": "STRING"
+    },
+    "viewType": "single-select"
+   }
+  ],
+  "selectedStageId": "stage-1ffpky8q",
+  "timeRange": {
+   "display": "Past 4 hours",
+   "endTime": null,
+   "millisFromCurrentTime": 14400000,
+   "originalDisplay": "Past 4 hours",
+   "startTime": null,
+   "timeRangeInfo": {
+    "key": "PRESETS",
+    "name": "Presets",
+    "presetType": "PAST_4_HOURS"
+   }
+  }
+ }
+}

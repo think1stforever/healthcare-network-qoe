@@ -1,0 +1,369 @@
+[
+ {
+  "id": "stage-ljhffm0t",
+  "input": [
+   {
+    "inputName": "SDWAN/QoE/Link_Score/Prod",
+    "inputRole": "Data",
+    "datasetId": "${link_score_id}",
+    "datasetPath": null,
+    "stageId": null
+   }
+  ],
+  "params": null,
+  "layout": {
+   "cardLinks": [],
+   "dataLinks": [],
+   "dataTableViewState": {
+    "autoExpandColumnWidth": false,
+    "cellValuePresentation": [],
+    "columnOrderOverride": [
+     [
+      0,
+      "valid_from"
+     ],
+     [
+      1,
+      "valid_to"
+     ]
+    ],
+    "columnVisibility": [
+     [
+      "labels",
+      true
+     ],
+     [
+      "metric_direction",
+      false
+     ],
+     [
+      "metric_type",
+      false
+     ]
+    ],
+    "columnWidths": [],
+    "defaultColumnWidth": 70,
+    "disableFixedLeftColumns": false,
+    "minColumnWidth": 60,
+    "preserveCellAndRowSelection": true,
+    "rowHeights": [],
+    "selection": {
+     "cells": {},
+     "columnSelectSequence": [],
+     "columns": {},
+     "highlightState": {},
+     "rows": {},
+     "selectionType": "table"
+    },
+    "tableWidth": 1366,
+    "viewType": "Auto"
+   },
+   "disableOutput": false,
+   "hasCustomTimeOverride": false,
+   "index": 0,
+   "inputList": [
+    {
+     "datasetId": "${link_score_id}",
+     "id": "query-input-dlhxf2y8",
+     "inputName": "SDWAN/QoE/Link_Score/Prod",
+     "inputRole": "Data",
+     "isUserInput": true
+    }
+   ],
+   "isInternal": false,
+   "label": "Regional Network QoE",
+   "managers": [
+    {
+     "id": "sh39t8ec",
+     "isDisabled": false,
+     "type": "Vis",
+     "vegaVis": {
+      "aggregation": "last-non-null",
+      "style": {},
+      "type": "SingleStat",
+      "y": "avg_qoe",
+      "yConfig": {
+       "color": {
+        "config": {
+         "colorConfigType": "Threshold",
+         "thresholds": {
+          "startingColor": "Green",
+          "thresholds": []
+         }
+        },
+        "field": "avg_qoe"
+       },
+       "format": {
+        "options": {
+         "notation": "compact"
+        }
+       }
+      }
+     }
+    }
+   ],
+   "queryPresentation": {
+    "initialRollupFilter": {
+     "mode": "Last"
+    },
+    "rollup": {}
+   },
+   "serializable": true,
+   "stageTimeRange": {
+    "display": "Past 4 hours",
+    "endTime": null,
+    "millisFromCurrentTime": 14400000,
+    "originalDisplay": "Past 4 hours",
+    "startTime": null,
+    "timeRangeInfo": {
+     "key": "PRESETS",
+     "name": "Presets",
+     "presetType": "PAST_4_HOURS"
+    }
+   },
+   "steps": [
+    {
+     "customName": "Input",
+     "customSummary": "SDWAN/QoE/Link_Score/Prod",
+     "id": "step-tl6do9wk",
+     "index": 0,
+     "isPinned": false,
+     "opal": [],
+     "type": "InputStep"
+    },
+    {
+     "customSummary": "",
+     "id": "step-43ul0rxn",
+     "index": 1,
+     "isPinned": false,
+     "opal": [
+      "// Extract region from edge name prefix, compute overall QoE per observation",
+      "make_col edge_name:string(labels.edge_name)",
+      "| make_col region:case(",
+      "    edge_name ~ /^RN/, \"Region-North\",",
+      "    edge_name ~ /^RS/, \"Region-South\",",
+      "    edge_name ~ /^RE/, \"Region-East\",",
+      "    edge_name ~ /^RW/, \"Region-West\",",
+      "    true, \"Other\")",
+      "| make_col voice:float64(VoiceScore), video:float64(VideoScore), trans:float64(TransactionalScore)",
+      "| make_col min_qoe:if(voice <= video and voice <= trans, voice, if(video <= trans, video, trans))",
+      "| make_col is_green:if(min_qoe = 10, 1, 0)",
+      "| make_col is_amber:if(min_qoe = 5, 1, 0)",
+      "| make_col is_red:if(min_qoe = 0, 1, 0)",
+      "| statsby",
+      "    avg_qoe:avg(min_qoe),",
+      "    edge_count:count_distinct(edge_name),",
+      "    green_count:sum(is_green),",
+      "    amber_count:sum(is_amber),",
+      "    red_count:sum(is_red),",
+      "    group_by(region)",
+      "| sort desc(avg_qoe)"
+     ],
+     "type": "unknown"
+    }
+   ],
+   "type": "table",
+   "viewModel": {
+    "aiQueryGenerationMode": false,
+    "builderOpalTab": "OPAL",
+    "inspectRailCollapsed": true,
+    "inspectRailPinned": false,
+    "inspectRailWidth": 640,
+    "railCollapseState": {
+     "inputsOutputs": false,
+     "minimap": false,
+     "note": true,
+     "script": true
+    },
+    "showTimeRuler": true,
+    "stageOutputHeight": 63.1578947368421,
+    "stageTab": "vis",
+    "thumbnailId": "tl7wm7ag"
+   }
+  },
+  "pipeline": "// Extract region from edge name prefix, compute overall QoE per observation\nmake_col edge_name:string(labels.edge_name)\n| make_col region:case(\n    edge_name ~ /^RN/, \"Region-North\",\n    edge_name ~ /^RS/, \"Region-South\",\n    edge_name ~ /^RE/, \"Region-East\",\n    edge_name ~ /^RW/, \"Region-West\",\n    true, \"Other\")\n| make_col voice:float64(VoiceScore), video:float64(VideoScore), trans:float64(TransactionalScore)\n| make_col min_qoe:if(voice <= video and voice <= trans, voice, if(video <= trans, video, trans))\n| make_col is_green:if(min_qoe = 10, 1, 0)\n| make_col is_amber:if(min_qoe = 5, 1, 0)\n| make_col is_red:if(min_qoe = 0, 1, 0)\n| statsby\n    avg_qoe:avg(min_qoe),\n    edge_count:count_distinct(edge_name),\n    green_count:sum(is_green),\n    amber_count:sum(is_amber),\n    red_count:sum(is_red),\n    group_by(region)\n| sort desc(avg_qoe)"
+ },
+ {
+  "id": "stage-npt1hkrr",
+  "input": [
+   {
+    "inputName": "SDWAN/QoE/Link_Score/Prod",
+    "inputRole": "Data",
+    "datasetId": "${link_score_id}",
+    "datasetPath": null,
+    "stageId": null
+   }
+  ],
+  "params": null,
+  "layout": {
+   "cardLinks": [],
+   "dataLinks": [],
+   "dataTableViewState": {
+    "autoExpandColumnWidth": false,
+    "cellValuePresentation": [],
+    "columnOrderOverride": [
+     [
+      0,
+      "valid_from"
+     ],
+     [
+      1,
+      "valid_to"
+     ]
+    ],
+    "columnVisibility": [
+     [
+      "labels",
+      true
+     ],
+     [
+      "metric_direction",
+      false
+     ],
+     [
+      "metric_type",
+      false
+     ]
+    ],
+    "columnWidths": [],
+    "defaultColumnWidth": 70,
+    "disableFixedLeftColumns": false,
+    "minColumnWidth": 60,
+    "preserveCellAndRowSelection": true,
+    "rowHeights": [],
+    "selection": {
+     "cells": {},
+     "columnSelectSequence": [],
+     "columns": {},
+     "highlightState": {},
+     "rows": {},
+     "selectionType": "table"
+    },
+    "tableWidth": 1366,
+    "viewType": "Auto"
+   },
+   "disableOutput": false,
+   "hasCustomTimeOverride": false,
+   "index": 1,
+   "inputList": [
+    {
+     "datasetId": "${link_score_id}",
+     "id": "query-input-bsca04cn",
+     "inputName": "SDWAN/QoE/Link_Score/Prod",
+     "inputRole": "Data",
+     "isUserInput": true
+    }
+   ],
+   "isInternal": false,
+   "label": "Provider QoE",
+   "managers": [
+    {
+     "id": "005ddugt",
+     "isDisabled": false,
+     "type": "Vis",
+     "vegaVis": {
+      "aggregation": "last-non-null",
+      "style": {},
+      "type": "SingleStat",
+      "y": "avg_qoe",
+      "yConfig": {
+       "color": {
+        "config": {
+         "colorConfigType": "Threshold",
+         "thresholds": {
+          "startingColor": "Green",
+          "thresholds": []
+         }
+        },
+        "field": "avg_qoe"
+       },
+       "format": {
+        "options": {
+         "notation": "compact"
+        }
+       }
+      }
+     }
+    }
+   ],
+   "queryPresentation": {
+    "initialRollupFilter": {
+     "mode": "Last"
+    },
+    "rollup": {}
+   },
+   "serializable": true,
+   "stageTimeRange": {
+    "display": "Past 4 hours",
+    "endTime": null,
+    "millisFromCurrentTime": 14400000,
+    "originalDisplay": "Past 4 hours",
+    "startTime": null,
+    "timeRangeInfo": {
+     "key": "PRESETS",
+     "name": "Presets",
+     "presetType": "PAST_4_HOURS"
+    }
+   },
+   "steps": [
+    {
+     "customName": "Input",
+     "customSummary": "SDWAN/QoE/Link_Score/Prod",
+     "id": "step-j8kuh2f1",
+     "index": 0,
+     "isPinned": false,
+     "opal": [],
+     "type": "InputStep"
+    },
+    {
+     "customSummary": "",
+     "id": "step-js6wdkcv",
+     "index": 1,
+     "isPinned": false,
+     "opal": [
+      "// Extract carrier from vceLinkName (second segment after | delimiter)",
+      "make_col carrier:trim(split_part(string(labels.vceLinkName), \"|\", 2))",
+      "| filter carrier != \"\"",
+      "make_col carrier:upper(carrier)",
+      "make_col carrier:replace(carrier, \" \", \"\")",
+      "| make_col voice:float64(VoiceScore), video:float64(VideoScore), trans:float64(TransactionalScore)",
+      "| make_col min_qoe:if(voice <= video and voice <= trans, voice, if(video <= trans, video, trans))",
+      "| make_col is_green:if(min_qoe = 10, 1, 0)",
+      "| make_col is_amber:if(min_qoe = 5, 1, 0)",
+      "| make_col is_red:if(min_qoe = 0, 1, 0)",
+      "| make_col is_impaired:if(min_qoe < 10, 1, 0)",
+      "| statsby",
+      "    avg_qoe:avg(min_qoe),",
+      "    link_count:count(),",
+      "    impaired_count:sum(is_impaired),",
+      "    green_count:sum(is_green),",
+      "    amber_count:sum(is_amber),",
+      "    red_count:sum(is_red),",
+      "    group_by(carrier)",
+      "| sort desc(link_count)"
+     ],
+     "type": "unknown"
+    }
+   ],
+   "type": "table",
+   "viewModel": {
+    "aiQueryGenerationMode": false,
+    "builderOpalTab": "OPAL",
+    "inspectRailCollapsed": true,
+    "inspectRailPinned": false,
+    "inspectRailWidth": 640,
+    "railCollapseState": {
+     "inputsOutputs": false,
+     "minimap": false,
+     "note": true,
+     "script": true
+    },
+    "showTimeRuler": true,
+    "stageOutputHeight": 52.90148448043185,
+    "stageTab": "vis",
+    "thumbnailId": "w517guq6"
+   }
+  },
+  "pipeline": "// Extract carrier from vceLinkName (second segment after | delimiter)\nmake_col carrier:trim(split_part(string(labels.vceLinkName), \"|\", 2))\n| filter carrier != \"\"\nmake_col carrier:upper(carrier)\nmake_col carrier:replace(carrier, \" \", \"\")\n| make_col voice:float64(VoiceScore), video:float64(VideoScore), trans:float64(TransactionalScore)\n| make_col min_qoe:if(voice <= video and voice <= trans, voice, if(video <= trans, video, trans))\n| make_col is_green:if(min_qoe = 10, 1, 0)\n| make_col is_amber:if(min_qoe = 5, 1, 0)\n| make_col is_red:if(min_qoe = 0, 1, 0)\n| make_col is_impaired:if(min_qoe < 10, 1, 0)\n| statsby\n    avg_qoe:avg(min_qoe),\n    link_count:count(),\n    impaired_count:sum(is_impaired),\n    green_count:sum(is_green),\n    amber_count:sum(is_amber),\n    red_count:sum(is_red),\n    group_by(carrier)\n| sort desc(link_count)"
+ }
+]

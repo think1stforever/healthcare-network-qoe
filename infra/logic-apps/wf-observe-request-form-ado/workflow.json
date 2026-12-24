@@ -1,0 +1,1112 @@
+{
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "contentVersion": "1.0.0.0",
+    "triggers": {
+      "When_a_new_response_is_submitted": {
+        "type": "ApiConnectionWebhook",
+        "inputs": {
+          "host": {
+            "connection": {
+              "referenceName": "microsoftforms-1"
+            }
+          },
+          "body": {
+            "eventType": "responseAdded",
+            "notificationUrl": "@listCallbackUrl()",
+            "source": "ms-connector"
+          },
+          "path": "/formapi/api/forms/@{encodeURIComponent('hpAxLiaao0aGX2Fb7Vdnhn4rFV0Lu_tNgSVn62eMPgNUMDI3UkRKWkhRWE9MUkJNOFI4QUZTNDI2NiQlQCN0PWcu')}/webhooks"
+        },
+        "runtimeConfiguration": {
+          "secureData": {
+            "properties": [
+              "inputs",
+              "outputs"
+            ]
+          }
+        },
+        "splitOn": "@triggerBody()?['value']"
+      }
+    },
+    "actions": {
+      "Initialize_Config": {
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "fieldIds",
+              "type": "Object",
+              "value": {
+                "var_shared_team": "r00000000000000000000000000000001",
+                "var_shared_requestType": "r00000000000000000000000000000002",
+                "var_onboarding_useCase": "r00000000000000000000000000000003",
+                "var_onboarding_sensitiveData": "r00000000000000000000000000000004",
+                "var_onboarding_technicalOwner": "r00000000000000000000000000000005",
+                "var_onboarding_engineeringCapacity": "r00000000000000000000000000000006",
+                "var_onboarding_onboardingUpload": "r00000000000000000000000000000007",
+                "var_onboarding_environments": "r00000000000000000000000000000008",
+                "var_onboarding_dashboards": "r00000000000000000000000000000009",
+                "var_onboarding_longerRetention": "r00000000000000000000000000000010",
+                "var_access_manager": "r00000000000000000000000000000011",
+                "var_access_accessUpload": "r00000000000000000000000000000012",
+                "var_support_supportAcknowledgement": "r00000000000000000000000000000013",
+                "var_support_supportTypes": "r00000000000000000000000000000014",
+                "var_support_details": "r00000000000000000000000000000015",
+                "var_shared_priority": "r00000000000000000000000000000016"
+              }
+            },
+            {
+              "name": "var_ado_area_path",
+              "type": "String",
+              "value": "YOUR_PROJECT\\Platform\\Observability"
+            },
+            {
+              "name": "var_ado_parent_feature",
+              "type": "String",
+              "value": "<YOUR_PARENT_FEATURE_ID>"
+            },
+            {
+              "name": "var_ado_tags",
+              "type": "String",
+              "value": "observe; alert_dispatcher"
+            },
+            {
+              "name": "var_ado_assigned_to",
+              "type": "String",
+              "value": "automation@example.org"
+            },
+            {
+              "name": "var_form_submitter",
+              "type": "String"
+            },
+            {
+              "name": "var_current_year",
+              "type": "String",
+              "value": "@utcNow('yyyy')"
+            },
+            {
+              "name": "var_ado_requester",
+              "type": "String"
+            },
+            {
+              "name": "var_wf_name",
+              "type": "String",
+              "value": "@workflow().name"
+            },
+            {
+              "name": "var_delete_attachment_after_processing",
+              "type": "Boolean",
+              "value": true
+            },
+            {
+              "name": "var_send_to_alert_dispatcher",
+              "type": "Boolean",
+              "value": true
+            },
+            {
+              "name": "var_sharepoint_site_url",
+              "type": "String",
+              "value": "https://your-tenant.sharepoint.com/sites/NetworkObservability"
+            },
+            {
+              "name": "var_onboarding_upload_folder",
+              "type": "String",
+              "value": "/Shared Documents/Apps/Microsoft Forms/Observe Request/Question"
+            },
+            {
+              "name": "var_access_upload_folder",
+              "type": "String",
+              "value": "/Shared Documents/Apps/Microsoft Forms/Observe Request/Question 2"
+            }
+          ]
+        },
+        "runAfter": {}
+      },
+      "Get_response_details": {
+        "type": "ApiConnection",
+        "inputs": {
+          "host": {
+            "connection": {
+              "referenceName": "microsoftforms-1"
+            }
+          },
+          "method": "get",
+          "path": "/formapi/api/forms('@{encodeURIComponent('hpAxLiaao0aGX2Fb7Vdnhn4rFV0Lu_tNgSVn62eMPgNUMDI3UkRKWkhRWE9MUkJNOFI4QUZTNDI2NiQlQCN0PWcu')}')/responses",
+          "queries": {
+            "response_id": "@triggerBody()?['resourceData']?['responseId']"
+          }
+        },
+        "runAfter": {
+          "Initialize_Config": [
+            "Succeeded"
+          ]
+        },
+        "runtimeConfiguration": {
+          "secureData": {
+            "properties": [
+              "inputs",
+              "outputs"
+            ]
+          }
+        }
+      },
+      "Set_Form_Submitter": {
+        "type": "SetVariable",
+        "inputs": {
+          "name": "var_form_submitter",
+          "value": "@body('Get_response_details')?['responder']"
+        },
+        "runAfter": {
+          "Get_response_details": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Compose": {
+        "type": "Compose",
+        "inputs": {
+          "responseId": "@int(triggerBody()?['resourceData']?['responseId'])",
+          "requestType": "@string(coalesce(body('Get_response_details')?[variables('fieldIds')['var_shared_requestType']], ''))",
+          "team": "@trim(string(coalesce(body('Get_response_details')?[variables('fieldIds')['var_shared_team']], '')))",
+          "responder": "@string(coalesce(body('Get_response_details')?['responder'], ''))",
+          "useCase": "@string(coalesce(body('Get_response_details')?[variables('fieldIds')['var_onboarding_useCase']], ''))",
+          "sensitiveData": "@string(coalesce(body('Get_response_details')?[variables('fieldIds')['var_onboarding_sensitiveData']], ''))",
+          "technicalOwner": "@string(coalesce(body('Get_response_details')?[variables('fieldIds')['var_onboarding_technicalOwner']], ''))",
+          "engineeringCapacity": "@string(coalesce(body('Get_response_details')?[variables('fieldIds')['var_onboarding_engineeringCapacity']], ''))",
+          "environments": "@json(if(empty(body('Get_response_details')?[variables('fieldIds')['var_onboarding_environments']]), '[]', string(body('Get_response_details')?[variables('fieldIds')['var_onboarding_environments']])))",
+          "dashboards": "@string(coalesce(body('Get_response_details')?[variables('fieldIds')['var_onboarding_dashboards']], ''))",
+          "longerRetention": "@string(coalesce(body('Get_response_details')?[variables('fieldIds')['var_onboarding_longerRetention']], ''))",
+          "supportAcknowledgement": "@string(coalesce(body('Get_response_details')?[variables('fieldIds')['var_support_supportAcknowledgement']], ''))",
+          "supportTypes": "@json(if(empty(body('Get_response_details')?[variables('fieldIds')['var_support_supportTypes']]), '[]', string(body('Get_response_details')?[variables('fieldIds')['var_support_supportTypes']])))",
+          "details": "@string(coalesce(body('Get_response_details')?[variables('fieldIds')['var_support_details']], ''))",
+          "priority": "@string(coalesce(body('Get_response_details')?[variables('fieldIds')['var_shared_priority']], ''))",
+          "manager": "@string(coalesce(body('Get_response_details')?[variables('fieldIds')['var_access_manager']], ''))"
+        },
+        "runAfter": {
+          "Set_Form_Submitter": [
+            "Succeeded"
+          ]
+        },
+        "runtimeConfiguration": {
+          "secureData": {
+            "properties": [
+              "inputs"
+            ]
+          }
+        }
+      },
+      "Initialize_Routing": {
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "route",
+              "type": "Object",
+              "value": {}
+            }
+          ]
+        },
+        "runAfter": {
+          "Compose": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Escape_HTML": {
+        "type": "Compose",
+        "inputs": {
+          "team": "@replace(replace(replace(outputs('Compose')['team'], '&', '&amp;'), '<', '&lt;'), '>', '&gt;')",
+          "useCase": "@replace(replace(replace(outputs('Compose')['useCase'], '&', '&amp;'), '<', '&lt;'), '>', '&gt;')",
+          "sensitiveData": "@replace(replace(replace(outputs('Compose')['sensitiveData'], '&', '&amp;'), '<', '&lt;'), '>', '&gt;')",
+          "technicalOwner": "@replace(replace(replace(outputs('Compose')['technicalOwner'], '&', '&amp;'), '<', '&lt;'), '>', '&gt;')",
+          "engineeringCapacity": "@replace(replace(replace(outputs('Compose')['engineeringCapacity'], '&', '&amp;'), '<', '&lt;'), '>', '&gt;')",
+          "environments": "@replace(replace(replace(join(outputs('Compose')['environments'], ', '), '&', '&amp;'), '<', '&lt;'), '>', '&gt;')",
+          "dashboards": "@replace(replace(replace(outputs('Compose')['dashboards'], '&', '&amp;'), '<', '&lt;'), '>', '&gt;')",
+          "longerRetention": "@replace(replace(replace(outputs('Compose')['longerRetention'], '&', '&amp;'), '<', '&lt;'), '>', '&gt;')",
+          "supportAcknowledgement": "@replace(replace(replace(outputs('Compose')['supportAcknowledgement'], '&', '&amp;'), '<', '&lt;'), '>', '&gt;')",
+          "supportTypes": "@replace(replace(replace(join(outputs('Compose')['supportTypes'], ', '), '&', '&amp;'), '<', '&lt;'), '>', '&gt;')",
+          "details": "@replace(replace(replace(outputs('Compose')['details'], '&', '&amp;'), '<', '&lt;'), '>', '&gt;')",
+          "priority": "@replace(replace(replace(outputs('Compose')['priority'], '&', '&amp;'), '<', '&lt;'), '>', '&gt;')",
+          "manager": "@replace(replace(replace(outputs('Compose')['manager'], '&', '&amp;'), '<', '&lt;'), '>', '&gt;')"
+        },
+        "runAfter": {
+          "Initialize_Routing": [
+            "Succeeded"
+          ]
+        },
+        "runtimeConfiguration": {
+          "secureData": {
+            "properties": [
+              "inputs"
+            ]
+          }
+        }
+      },
+      "Descriptions": {
+        "type": "Compose",
+        "inputs": {
+          "Intro to Observe": "@concat('<p><b>Team</b><br>', outputs('Escape_HTML')['team'], '</p><p><b>Request type</b><br>Intro to Observe</p>')",
+          "Onboarding": "@concat('<p><b>Team</b><br>', outputs('Escape_HTML')['team'], '</p><p><b>Use case or operational benefit</b><br>', outputs('Escape_HTML')['useCase'], '</p><p><b>Data will contain PII/PHI or other sensitive information</b><br>', outputs('Escape_HTML')['sensitiveData'], '</p><p><b>Technical owner</b><br>', outputs('Escape_HTML')['technicalOwner'], '</p><p><b>Engineering capacity</b><br>', outputs('Escape_HTML')['engineeringCapacity'], '</p><p><b>Environments</b><br>', outputs('Escape_HTML')['environments'], '</p><p><b>Dashboards, metrics, alerts, or queries needed</b><br>', outputs('Escape_HTML')['dashboards'], '</p><p><b>Retention beyond 90 days</b><br>', outputs('Escape_HTML')['longerRetention'], '</p><p><b>Priority</b><br>', outputs('Escape_HTML')['priority'], '</p><p><b>Upload (Optional)</b><br>See comment history. If successfully uploaded, the attachment is available from the paperclip icon near the top-right of the User Story.</p>')",
+          "Support": "@concat('<p><b>Team</b><br>', outputs('Escape_HTML')['team'], '</p><p><b>Self-service acknowledgement</b><br>', outputs('Escape_HTML')['supportAcknowledgement'], '</p><p><b>Request types</b><br>', outputs('Escape_HTML')['supportTypes'], '</p><p><b>Details</b><br>', outputs('Escape_HTML')['details'], '</p><p><b>Priority</b><br>', outputs('Escape_HTML')['priority'], '</p>')",
+          "Access": "@concat('<p><b>Team</b><br>', outputs('Escape_HTML')['team'], '</p><p><b>Manager or approving clinician</b><br>', outputs('Escape_HTML')['manager'], '</p><p><b>Priority</b><br>', outputs('Escape_HTML')['priority'], '</p><p><b>Upload (Required)</b><br>See comment history. If successfully uploaded, the attachment is available from the paperclip icon near the top-right of the User Story.</p>')"
+        },
+        "runAfter": {
+          "Escape_HTML": [
+            "Succeeded"
+          ]
+        },
+        "runtimeConfiguration": {
+          "secureData": {
+            "properties": [
+              "inputs"
+            ]
+          }
+        }
+      },
+      "Route_Request": {
+        "type": "Switch",
+        "expression": "@outputs('Compose')['requestType']",
+        "default": {
+          "actions": {
+            "Reject_Unknown_Request_Type": {
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Failed",
+                "runError": {
+                  "code": "UnknownRequestType",
+                  "message": "Request type must be Intro to Observe, Onboarding, Support, or Access."
+                }
+              }
+            }
+          }
+        },
+        "cases": {
+          "Intro_to_Observe": {
+            "actions": {
+              "Set_Intro_Route": {
+                "type": "SetVariable",
+                "inputs": {
+                  "name": "route",
+                  "value": {
+                    "title": "Observe Intro",
+                    "channel": "General Requests",
+                    "tag": "observe_intro"
+                  }
+                }
+              }
+            },
+            "case": "Intro to Observe"
+          },
+          "Onboarding": {
+            "actions": {
+              "Set_Onboarding_Route": {
+                "type": "SetVariable",
+                "inputs": {
+                  "name": "route",
+                  "value": {
+                    "title": "Observe Intake",
+                    "channel": "Intake Requests",
+                    "tag": "observe_intake"
+                  }
+                }
+              }
+            },
+            "case": "Onboarding"
+          },
+          "Access": {
+            "actions": {
+              "Set_Access_Route": {
+                "type": "SetVariable",
+                "inputs": {
+                  "name": "route",
+                  "value": {
+                    "title": "Observe Access",
+                    "channel": "Access Requests",
+                    "tag": "observe_access"
+                  }
+                }
+              }
+            },
+            "case": "Access"
+          },
+          "Support": {
+            "actions": {
+              "Set_Support_Route": {
+                "type": "SetVariable",
+                "inputs": {
+                  "name": "route",
+                  "value": {
+                    "title": "Observe Support",
+                    "channel": "General Requests",
+                    "tag": "observe_support"
+                  }
+                }
+              }
+            },
+            "case": "Support"
+          }
+        },
+        "runAfter": {
+          "Descriptions": [
+            "Succeeded"
+          ]
+        }
+      },
+      "ADO_Ticket": {
+        "type": "Compose",
+        "inputs": {
+          "requestType": "@outputs('Compose')['requestType']",
+          "title": "@concat(variables('route')['title'], ' - ', take(outputs('Compose')['team'], 100))",
+          "description": "@outputs('Descriptions')[outputs('Compose')['requestType']]",
+          "tags": "@concat(variables('var_ado_tags'), '; ', variables('route')['tag'])",
+          "priority": "@if(equals(outputs('Compose')['priority'], 'Critical (production impact)'), 1, if(equals(outputs('Compose')['priority'], 'High (major business impact)'), 2, if(equals(outputs('Compose')['priority'], 'Medium'), 3, 4)))",
+          "alert_dispatcherChannel": "@variables('route')['channel']"
+        },
+        "runAfter": {
+          "Route_Request": [
+            "Succeeded"
+          ]
+        },
+        "runtimeConfiguration": {
+          "secureData": {
+            "properties": [
+              "inputs"
+            ]
+          }
+        }
+      },
+      "Parse_Uploads": {
+        "type": "ParseJson",
+        "inputs": {
+          "content": "@json(if(equals(outputs('Compose')['requestType'], 'Onboarding'), if(empty(body('Get_response_details')?[variables('fieldIds')['var_onboarding_onboardingUpload']]), '[]', string(body('Get_response_details')?[variables('fieldIds')['var_onboarding_onboardingUpload']])), if(equals(outputs('Compose')['requestType'], 'Access'), if(empty(body('Get_response_details')?[variables('fieldIds')['var_access_accessUpload']]), '[]', string(body('Get_response_details')?[variables('fieldIds')['var_access_accessUpload']])), '[]'))) ",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "size"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "link": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "runAfter": {
+          "ADO_Ticket": [
+            "Succeeded"
+          ]
+        },
+        "runtimeConfiguration": {
+          "secureData": {
+            "properties": [
+              "inputs"
+            ]
+          }
+        }
+      },
+      "Validate_Upload": {
+        "type": "If",
+        "expression": "@and(lessOrEquals(length(body('Parse_Uploads')), 1), if(equals(outputs('Compose')['requestType'], 'Access'), equals(length(body('Parse_Uploads')), 1), if(equals(outputs('Compose')['requestType'], 'Onboarding'), lessOrEquals(length(body('Parse_Uploads')), 1), equals(length(body('Parse_Uploads')), 0))))",
+        "actions": {},
+        "else": {
+          "actions": {
+            "Reject_Invalid_Upload_Count": {
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Failed",
+                "runError": {
+                  "code": "InvalidUploadCount",
+                  "message": "Onboarding allows zero or one file, Access requires one file, and Support and Intro to Observe accept no files."
+                }
+              }
+            }
+          }
+        },
+        "runAfter": {
+          "Parse_Uploads": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Validate_Attachment_Metadata": {
+        "type": "If",
+        "expression": "@greater(length(body('Parse_Uploads')), 0)",
+        "actions": {
+          "Check_Attachment": {
+            "type": "If",
+            "expression": "@and(greater(first(body('Parse_Uploads'))['size'], 0), lessOrEquals(first(body('Parse_Uploads'))['size'], 10485760), not(contains(first(body('Parse_Uploads'))['name'], '/')), not(contains(first(body('Parse_Uploads'))['name'], decodeUriComponent('%5C'))), if(equals(outputs('Compose')['requestType'], 'Access'), contains(createArray('xls', 'xlsx'), last(split(toLower(first(body('Parse_Uploads'))['name']), '.'))), contains(createArray('doc', 'docx', 'xls', 'xlsx', 'pdf', 'png', 'jpg', 'jpeg', 'gif', 'bmp', 'tif', 'tiff'), last(split(toLower(first(body('Parse_Uploads'))['name']), '.')))))",
+            "actions": {},
+            "else": {
+              "actions": {
+                "Reject_Invalid_Attachment": {
+                  "type": "Terminate",
+                  "inputs": {
+                    "runStatus": "Failed",
+                    "runError": {
+                      "code": "InvalidAttachment",
+                      "message": "File size, name, or extension is invalid. No story was created."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "else": {
+          "actions": {}
+        },
+        "runAfter": {
+          "Validate_Upload": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Get_user_profile_V2": {
+        "type": "ApiConnection",
+        "inputs": {
+          "host": {
+            "connection": {
+              "referenceName": "office365users"
+            }
+          },
+          "method": "get",
+          "path": "/codeless/v1.0/users/@{uriComponent(outputs('Compose')['responder'])}"
+        },
+        "runAfter": {
+          "Validate_Attachment_Metadata": [
+            "Succeeded"
+          ]
+        },
+        "runtimeConfiguration": {
+          "secureData": {
+            "properties": [
+              "inputs",
+              "outputs"
+            ]
+          }
+        }
+      },
+      "Set_var_ado_requester": {
+        "type": "SetVariable",
+        "inputs": {
+          "name": "var_ado_requester",
+          "value": "@body('Get_user_profile_V2')['userPrincipalName']"
+        },
+        "runAfter": {
+          "Get_user_profile_V2": [
+            "Succeeded"
+          ]
+        }
+      },
+      "ADO_Get_Parent_Feature": {
+        "type": "ApiConnection",
+        "inputs": {
+          "host": {
+            "connection": {
+              "referenceName": "visualstudioteamservices"
+            }
+          },
+          "method": "get",
+          "path": "/_apis/wit/workitems/@{uriComponent(string(variables('var_ado_parent_feature')))}",
+          "queries": {
+            "account": "YOUR_ORG",
+            "project": "YOUR_PROJECT",
+            "typeName": "Feature"
+          }
+        },
+        "runAfter": {
+          "Get_user_profile_V2": [
+            "Succeeded"
+          ]
+        },
+        "runtimeConfiguration": {
+          "secureData": {
+            "properties": [
+              "inputs",
+              "outputs"
+            ]
+          }
+        }
+      },
+      "ADO_Create_Story": {
+        "type": "ApiConnection",
+        "inputs": {
+          "host": {
+            "connection": {
+              "referenceName": "visualstudioteamservices"
+            }
+          },
+          "method": "patch",
+          "body": {
+            "title": "@outputs('ADO_Ticket')['title']",
+            "description": "@outputs('ADO_Ticket')['description']",
+            "iteration": "@concat('YOUR_PROJECT\\', variables('var_current_year'))",
+            "area": "@variables('var_ado_area_path')",
+            "linkUrl": "@body('ADO_Get_Parent_Feature')['url']",
+            "linkType": "Hierarchy-reverse",
+            "userEnteredFields": {
+              "RequestorUPN": "@variables('var_ado_requester')",
+              "Requestor": "@variables('var_ado_requester')"
+            },
+            "dynamicFields": {
+              "System.AssignedTo": "@variables('var_ado_assigned_to')",
+              "System.Tags": "@outputs('ADO_Ticket')['tags']"
+            }
+          },
+          "path": "/YOUR_PROJECT/_apis/wit/workitems/$User%20Story",
+          "queries": {
+            "account": "YOUR_ORG"
+          },
+          "retryPolicy": {
+            "type": "none"
+          }
+        },
+        "runAfter": {
+          "ADO_Get_Parent_Feature": [
+            "Succeeded"
+          ],
+          "Set_var_ado_requester": [
+            "Succeeded"
+          ]
+        },
+        "runtimeConfiguration": {
+          "secureData": {
+            "properties": [
+              "inputs",
+              "outputs"
+            ]
+          }
+        }
+      },
+      "Story_Created_Summary": {
+        "type": "Compose",
+        "inputs": {
+          "text": "@concat('<i>Update:</i> User Story Created<br><br><sub>Updated by Logic App: <i>', variables('var_wf_name'), '</i></sub>')"
+        },
+        "runAfter": {
+          "ADO_Create_Story": [
+            "Succeeded"
+          ]
+        },
+        "runtimeConfiguration": {
+          "secureData": {
+            "properties": [
+              "inputs"
+            ]
+          }
+        }
+      },
+      "ADO_Post_Story_Created_Comment": {
+        "type": "ApiConnection",
+        "inputs": {
+          "host": {
+            "connection": {
+              "referenceName": "visualstudioteamservices"
+            }
+          },
+          "method": "post",
+          "body": {
+            "Method": "POST",
+            "Uri": "@concat('YOUR_PROJECT/_apis/wit/workItems/', string(body('ADO_Create_Story')['id']), '/comments?format=html&api-version=7.1-preview.4')",
+            "Headers": {
+              "Content-Type": "application/json"
+            },
+            "Body": "@string(outputs('Story_Created_Summary'))",
+            "IsBase64": false
+          },
+          "path": "/httprequest",
+          "queries": {
+            "account": "YOUR_ORG"
+          },
+          "retryPolicy": {
+            "type": "none"
+          }
+        },
+        "runAfter": {
+          "Story_Created_Summary": [
+            "Succeeded"
+          ]
+        },
+        "runtimeConfiguration": {
+          "secureData": {
+            "properties": [
+              "inputs",
+              "outputs"
+            ]
+          }
+        }
+      },
+      "Process_Attachment": {
+        "type": "Scope",
+        "actions": {
+          "If_Attachment": {
+            "type": "If",
+            "expression": "@greater(length(body('Parse_Uploads')), 0)",
+            "actions": {
+              "Get_Attachment_Content": {
+                "type": "ApiConnection",
+                "inputs": {
+                  "host": {
+                    "connection": {
+                      "referenceName": "sharepointonline"
+                    }
+                  },
+                  "method": "get",
+                  "path": "/datasets/@{uriComponent(uriComponent(variables('var_sharepoint_site_url')))}/GetFileContentByPath",
+                  "queries": {
+                    "path": "@concat(if(equals(outputs('Compose')['requestType'], 'Access'), variables('var_access_upload_folder'), variables('var_onboarding_upload_folder')), '/', first(body('Parse_Uploads'))['name'])",
+                    "inferContentType": true,
+                    "queryParametersSingleEncoded": true
+                  }
+                },
+                "runtimeConfiguration": {
+                  "secureData": {
+                    "properties": [
+                      "inputs",
+                      "outputs"
+                    ]
+                  }
+                }
+              },
+              "ADO_Upload_Attachment": {
+                "type": "ApiConnection",
+                "inputs": {
+                  "host": {
+                    "connection": {
+                      "referenceName": "visualstudioteamservices"
+                    }
+                  },
+                  "method": "post",
+                  "body": {
+                    "Method": "POST",
+                    "Uri": "@concat('YOUR_PROJECT/_apis/wit/attachments?fileName=', uriComponent(first(body('Parse_Uploads'))['name']), '&api-version=7.1')",
+                    "Headers": {
+                      "Content-Type": "application/octet-stream"
+                    },
+                    "Body": "@body('Get_Attachment_Content')['$content']",
+                    "IsBase64": true
+                  },
+                  "path": "/httprequest",
+                  "queries": {
+                    "account": "YOUR_ORG"
+                  },
+                  "retryPolicy": {
+                    "type": "none"
+                  }
+                },
+                "runAfter": {
+                  "Get_Attachment_Content": [
+                    "Succeeded"
+                  ]
+                },
+                "runtimeConfiguration": {
+                  "secureData": {
+                    "properties": [
+                      "inputs",
+                      "outputs"
+                    ]
+                  }
+                }
+              },
+              "Attachment_Link_Patch": {
+                "type": "Compose",
+                "inputs": [
+                  {
+                    "op": "add",
+                    "path": "/relations/-",
+                    "value": {
+                      "rel": "AttachedFile",
+                      "url": "@body('ADO_Upload_Attachment')['url']",
+                      "attributes": {
+                        "comment": "Submitted through Observe Request Hub"
+                      }
+                    }
+                  }
+                ],
+                "runAfter": {
+                  "ADO_Upload_Attachment": [
+                    "Succeeded"
+                  ]
+                },
+                "runtimeConfiguration": {
+                  "secureData": {
+                    "properties": [
+                      "inputs"
+                    ]
+                  }
+                }
+              },
+              "ADO_Link_Attachment": {
+                "type": "ApiConnection",
+                "inputs": {
+                  "host": {
+                    "connection": {
+                      "referenceName": "visualstudioteamservices"
+                    }
+                  },
+                  "method": "post",
+                  "body": {
+                    "Method": "PATCH",
+                    "Uri": "@concat('YOUR_PROJECT/_apis/wit/workitems/', string(body('ADO_Create_Story')['id']), '?api-version=7.1')",
+                    "Headers": {
+                      "Content-Type": "application/json-patch+json"
+                    },
+                    "Body": "@string(outputs('Attachment_Link_Patch'))",
+                    "IsBase64": false
+                  },
+                  "path": "/httprequest",
+                  "queries": {
+                    "account": "YOUR_ORG"
+                  },
+                  "retryPolicy": {
+                    "type": "none"
+                  }
+                },
+                "runAfter": {
+                  "Attachment_Link_Patch": [
+                    "Succeeded"
+                  ]
+                },
+                "runtimeConfiguration": {
+                  "secureData": {
+                    "properties": [
+                      "inputs",
+                      "outputs"
+                    ]
+                  }
+                }
+              },
+              "If_Delete_Source_Attachment": {
+                "type": "If",
+                "expression": "@equals(variables('var_delete_attachment_after_processing'), true)",
+                "actions": {
+                  "Get_Source_Attachment_Metadata": {
+                    "type": "ApiConnection",
+                    "inputs": {
+                      "host": {
+                        "connection": {
+                          "referenceName": "sharepointonline"
+                        }
+                      },
+                      "method": "get",
+                      "path": "/datasets/@{uriComponent(uriComponent(variables('var_sharepoint_site_url')))}/GetFileMetadataByPath",
+                      "queries": {
+                        "path": "@concat(if(equals(outputs('Compose')['requestType'], 'Access'), variables('var_access_upload_folder'), variables('var_onboarding_upload_folder')), '/', first(body('Parse_Uploads'))['name'])",
+                        "queryParametersSingleEncoded": true
+                      }
+                    },
+                    "runtimeConfiguration": {
+                      "secureData": {
+                        "properties": [
+                          "inputs",
+                          "outputs"
+                        ]
+                      }
+                    }
+                  },
+                  "Delete_Source_Attachment": {
+                    "type": "ApiConnection",
+                    "inputs": {
+                      "host": {
+                        "connection": {
+                          "referenceName": "sharepointonline"
+                        }
+                      },
+                      "method": "delete",
+                      "path": "/datasets/@{uriComponent(uriComponent(variables('var_sharepoint_site_url')))}/files/@{uriComponent(body('Get_Source_Attachment_Metadata')['Id'])}"
+                    },
+                    "runAfter": {
+                      "Get_Source_Attachment_Metadata": [
+                        "Succeeded"
+                      ]
+                    },
+                    "runtimeConfiguration": {
+                      "secureData": {
+                        "properties": [
+                          "inputs",
+                          "outputs"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "else": {
+                  "actions": {}
+                },
+                "runAfter": {
+                  "ADO_Link_Attachment": [
+                    "Succeeded"
+                  ]
+                }
+              }
+            },
+            "else": {
+              "actions": {}
+            }
+          }
+        },
+        "runAfter": {
+          "ADO_Create_Story": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Report_Attachment_Result": {
+        "type": "Scope",
+        "actions": {
+          "Attachment_Summary": {
+            "type": "Compose",
+            "inputs": {
+              "text": "@concat(if(equals(length(body('Parse_Uploads')), 0), '<i>Update:</i> No attachment supplied.', if(equals(actions('Process_Attachment')['status'], 'Succeeded'), '<i>Update:</i> Attachment added to User Story.', '<i>Update:</i> Attachment processing failed or timed out. Check workflow history.')), '<br><br><sub>Updated by Logic App: <i>', variables('var_wf_name'), '</i></sub>')"
+            },
+            "runtimeConfiguration": {
+              "secureData": {
+                "properties": [
+                  "inputs"
+                ]
+              }
+            }
+          },
+          "ADO_Post_Attachment_Summary": {
+            "type": "ApiConnection",
+            "inputs": {
+              "host": {
+                "connection": {
+                  "referenceName": "visualstudioteamservices"
+                }
+              },
+              "method": "post",
+              "body": {
+                "Method": "POST",
+                "Uri": "@concat('YOUR_PROJECT/_apis/wit/workItems/', string(body('ADO_Create_Story')['id']), '/comments?format=html&api-version=7.1-preview.4')",
+                "Headers": {
+                  "Content-Type": "application/json"
+                },
+                "Body": "@string(outputs('Attachment_Summary'))",
+                "IsBase64": false
+              },
+              "path": "/httprequest",
+              "queries": {
+                "account": "YOUR_ORG"
+              },
+              "retryPolicy": {
+                "type": "none"
+              }
+            },
+            "runAfter": {
+              "Attachment_Summary": [
+                "Succeeded"
+              ]
+            },
+            "runtimeConfiguration": {
+              "secureData": {
+                "properties": [
+                  "inputs",
+                  "outputs"
+                ]
+              }
+            }
+          }
+        },
+        "runAfter": {
+          "Process_Attachment": [
+            "Succeeded",
+            "Failed",
+            "TimedOut"
+          ]
+        }
+      },
+      "Post_to_AlertDispatcher": {
+        "type": "Scope",
+        "actions": {
+          "If_Send_to_AlertDispatcher": {
+            "type": "If",
+            "expression": "@equals(variables('var_send_to_alert_dispatcher'), true)",
+            "actions": {
+              "AlertDispatcher_Payload": {
+                "type": "Compose",
+                "inputs": {
+                  "channel": "@variables('route')['channel']",
+                  "source": "wf-observe-request-hub",
+                  "kind": "request",
+                  "title": "@concat(variables('route')['title'], ' - response ', string(outputs('Compose')['responseId']))",
+                  "requester": "@take(string(coalesce(body('Get_user_profile_V2')?['displayName'], 'Authenticated requester')), 100)",
+                  "status": "New",
+                  "fields": [
+                    {
+                      "name": "Request type",
+                      "value": "@outputs('Compose')['requestType']"
+                    },
+                    {
+                      "name": "Attachment processing",
+                      "value": "@actions('Process_Attachment')['status']"
+                    }
+                  ],
+                  "ado_url": "@concat('https://dev.azure.com/YOUR_ORG/YOUR_PROJECT/_workitems/edit/', string(body('ADO_Create_Story')['id']))"
+                },
+                "runtimeConfiguration": {
+                  "secureData": {
+                    "properties": [
+                      "inputs"
+                    ]
+                  }
+                }
+              },
+              "Invoke_AlertDispatcher": {
+                "type": "Workflow",
+                "inputs": {
+                  "host": {
+                    "workflow": {
+                      "id": "wf-alert-dispatcher"
+                    }
+                  },
+                  "body": "@outputs('AlertDispatcher_Payload')"
+                },
+                "runAfter": {
+                  "AlertDispatcher_Payload": [
+                    "Succeeded"
+                  ]
+                },
+                "runtimeConfiguration": {
+                  "secureData": {
+                    "properties": [
+                      "inputs",
+                      "outputs"
+                    ]
+                  }
+                }
+              }
+            },
+            "else": {
+              "actions": {}
+            }
+          }
+        },
+        "runAfter": {
+          "Report_Attachment_Result": [
+            "Succeeded",
+            "Failed",
+            "TimedOut"
+          ]
+        }
+      },
+      "Report_AlertDispatcher_Result": {
+        "type": "Scope",
+        "actions": {
+          "AlertDispatcher_Result_Summary": {
+            "type": "Compose",
+            "inputs": {
+              "text": "@concat('<i>Update:</i> ', if(equals(variables('var_send_to_alert_dispatcher'), false), 'Alert Dispatcher invocation skipped (disabled).', if(equals(actions('Post_to_AlertDispatcher')['status'], 'Succeeded'), 'Alert Dispatcher workflow invoked successfully.', 'Alert Dispatcher workflow invocation failed or timed out. Check workflow history.')), '<br><br><sub>Updated by Logic App: <i>', variables('var_wf_name'), '</i></sub>')"
+            },
+            "runtimeConfiguration": {
+              "secureData": {
+                "properties": [
+                  "inputs"
+                ]
+              }
+            }
+          },
+          "ADO_Post_AlertDispatcher_Result": {
+            "type": "ApiConnection",
+            "inputs": {
+              "host": {
+                "connection": {
+                  "referenceName": "visualstudioteamservices"
+                }
+              },
+              "method": "post",
+              "body": {
+                "Method": "POST",
+                "Uri": "@concat('YOUR_PROJECT/_apis/wit/workItems/', string(body('ADO_Create_Story')['id']), '/comments?format=html&api-version=7.1-preview.4')",
+                "Headers": {
+                  "Content-Type": "application/json"
+                },
+                "Body": "@string(outputs('AlertDispatcher_Result_Summary'))",
+                "IsBase64": false
+              },
+              "path": "/httprequest",
+              "queries": {
+                "account": "YOUR_ORG"
+              },
+              "retryPolicy": {
+                "type": "none"
+              }
+            },
+            "runAfter": {
+              "AlertDispatcher_Result_Summary": [
+                "Succeeded"
+              ]
+            },
+            "runtimeConfiguration": {
+              "secureData": {
+                "properties": [
+                  "inputs",
+                  "outputs"
+                ]
+              }
+            }
+          }
+        },
+        "runAfter": {
+          "Post_to_AlertDispatcher": [
+            "Succeeded",
+            "Failed",
+            "TimedOut"
+          ]
+        }
+      },
+      "Check_Completion": {
+        "type": "If",
+        "expression": "@and(equals(actions('Process_Attachment')['status'], 'Succeeded'), equals(actions('Report_Attachment_Result')['status'], 'Succeeded'), equals(actions('Post_to_AlertDispatcher')['status'], 'Succeeded'), equals(actions('Report_AlertDispatcher_Result')['status'], 'Succeeded'), equals(actions('ADO_Post_Story_Created_Comment')['status'], 'Succeeded'))",
+        "actions": {},
+        "else": {
+          "actions": {
+            "Follow_Up_Failed": {
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Failed",
+                "runError": {
+                  "code": "RequestFollowUpFailed",
+                  "message": "The story exists, but attachment processing, comment posting, or Alert Dispatcher failed. Repair the existing story; do not blindly resubmit."
+                }
+              }
+            }
+          }
+        },
+        "runAfter": {
+          "Post_to_AlertDispatcher": [
+            "Succeeded",
+            "Failed",
+            "TimedOut"
+          ],
+          "Report_AlertDispatcher_Result": [
+            "Succeeded",
+            "Failed",
+            "TimedOut"
+          ],
+          "ADO_Post_Story_Created_Comment": [
+            "Succeeded",
+            "Failed",
+            "TimedOut"
+          ]
+        }
+      }
+    },
+    "outputs": {}
+  },
+  "kind": "stateful"
+}

@@ -1,0 +1,158 @@
+{
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "contentVersion": "1.0.0.0",
+    "triggers": {
+      "When_a_work_item_is_updated": {
+        "type": "ApiConnection",
+        "inputs": {
+          "host": {
+            "connection": {
+              "referenceName": "visualstudioteamservices"
+            }
+          },
+          "method": "get",
+          "path": "/v2/workitemupdated_trigger/@{encodeURIComponent('YOUR_PROJECT')}/_apis/wit/wiql",
+          "queries": {
+            "account": "YOUR_ORG",
+            "wiql__System_AreaPath": "YOUR_PROJECT\\Platform\\Observability",
+            "areaPathComparison": "Equals"
+          }
+        },
+        "recurrence": {
+          "interval": 3,
+          "frequency": "Minute",
+          "timeZone": "Pacific Standard Time"
+        },
+        "conditions": [
+          {
+            "expression": "@contains(triggerBody()?['fields']?['System_Tags'],'alert_dispatcher')"
+          },
+          {
+            "expression": "@contains(string(triggerBody()?['fields']?['System_CreatedBy']), 'automation@example.org')"
+          }
+        ],
+        "splitOn": "@triggerBody()?['value']"
+      }
+    },
+    "actions": {
+      "Story_id": {
+        "type": "Compose",
+        "runAfter": {},
+        "inputs": "@string(coalesce(triggerBody()?['id'], ''))"
+      },
+      "Story_tags": {
+        "type": "Compose",
+        "runAfter": {
+          "Story_id": [
+            "Succeeded"
+          ]
+        },
+        "inputs": "@toLower(string(coalesce(triggerBody()?['fields']?['System_Tags'], '')))"
+      },
+      "Story_state": {
+        "type": "Compose",
+        "runAfter": {
+          "Story_tags": [
+            "Succeeded"
+          ]
+        },
+        "inputs": "@trim(take(string(coalesce(triggerBody()?['fields']?['System_State'], '')), 50))"
+      },
+      "Is_tracked_story": {
+        "type": "If",
+        "runAfter": {
+          "Story_created_by": [
+            "Succeeded"
+          ]
+        },
+        "expression": {
+          "and": [
+            {
+              "equals": [
+                "@contains(outputs('Story_tags'), 'alert_dispatcher')",
+                true
+              ]
+            },
+            {
+              "greater": [
+                "@length(outputs('Story_id'))",
+                0
+              ]
+            },
+            {
+              "greater": [
+                "@length(outputs('Story_state'))",
+                0
+              ]
+            },
+            {
+              "equals": [
+                "@contains(outputs('Story_created_by'), 'automation@example.org')",
+                true
+              ]
+            }
+          ]
+        },
+        "actions": {
+          "Sync_card": {
+            "type": "Scope",
+            "runAfter": {},
+            "actions": {
+              "Sync_payload": {
+                "type": "Compose",
+                "runAfter": {},
+                "inputs": {
+                  "kind": "request_update",
+                  "source": "wf-observe-ado-card-sync",
+                  "ado_id": "@{outputs('Story_id')}",
+                  "ado_state": "@{outputs('Story_state')}"
+                }
+              },
+              "Invoke_AlertDispatcher": {
+                "type": "Workflow",
+                "runAfter": {
+                  "Sync_payload": [
+                    "Succeeded"
+                  ]
+                },
+                "inputs": {
+                  "host": {
+                    "workflow": {
+                      "id": "wf-alert-dispatcher"
+                    }
+                  },
+                  "body": "@outputs('Sync_payload')"
+                }
+              }
+            }
+          },
+          "Note_sync_failure": {
+            "type": "Compose",
+            "runAfter": {
+              "Sync_card": [
+                "Failed",
+                "TimedOut"
+              ]
+            },
+            "inputs": "@concat('Card sync failed for story ', outputs('Story_id'), '; Invoke_AlertDispatcher status: ', string(coalesce(actions('Invoke_AlertDispatcher')?['status'], 'unknown')))"
+          }
+        },
+        "else": {
+          "actions": {}
+        }
+      },
+      "Story_created_by": {
+        "type": "Compose",
+        "runAfter": {
+          "Story_state": [
+            "Succeeded"
+          ]
+        },
+        "inputs": "@string(coalesce(triggerBody()?['fields']?['System_CreatedBy'], ''))"
+      }
+    },
+    "outputs": {}
+  },
+  "kind": "Stateful"
+}

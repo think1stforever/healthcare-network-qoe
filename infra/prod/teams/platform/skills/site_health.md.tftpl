@@ -1,0 +1,158 @@
+<!-- Illustrative template — customize thresholds, groups, and filters for your environment. -->
+
+# platform-site-health: how is a healthcare site doing?
+
+Use this skill when the user gives a `site_code` (7 characters, for example `SITE001`) or asks how a site is doing. Answer with one result for the site and the evidence from SD-WAN, ControlUp, MS Teams and Wireless. Replace `<SITE_CODE>` with the upper-case site code in every query.
+
+If the user gives an edge name (for example `SITE001-000BMDF-SD01`), use its first 7 characters as the site code.
+
+## Step 1: Site details (1 hour)
+
+Dataset ${datasets.sdwan_sites.name} (${datasets.sdwan_sites.id}):
+
+```opal
+filter site_code = "<SITE_CODE>"
+statsby versions:count(), group_by(site_code, site_name, tier, region, division, operational_status, city, state)
+```
+
+If there is no row, also try `filter contains(previous_site_codes, "<SITE_CODE>")`. If this finds the site, tell the user the current site code and use the `site_code` that the query returns in all next steps. If there is still no row, tell the user that the site code is not known and stop.
+
+## Step 2: SD-WAN edges (1 hour)
+
+Dataset ${datasets.sdwan_edge_devices.name} (${datasets.sdwan_edge_devices.id}):
+
+```opal
+filter starts_with(Name, "<SITE_CODE>-")
+statsby last_contact:max(lastContact), group_by(Name, edgeState, haState, modelNumber, softwareVersion, is_non_production)
+```
+
+## Step 3: SD-WAN link QoE and link state (1 hour)
+
+Link QoE, dataset ${datasets.sdwan_link_score.name} (${datasets.sdwan_link_score.id}):
+
+```opal
+make_col edge_name:string(labels["edge_name"]), link_name:string(labels["vceLinkName"])
+filter substring(replace_regex(edge_name, /^staged_([0-9]+_)?/i, ""), 0, 7) = "<SITE_CODE>"
+make_col link_key:replace(split_part(string(labels["vceLinkNameUUIDMapping"]), "#", 1), "-", "")
+make_col link_qoe:(VoiceScore + VideoScore + TransactionalScore) / 3.0
+statsby link_qoe:avg(link_qoe), worst_qoe:min(link_qoe), samples:count(), group_by(edge_name, link_name, link_key)
+```
+
+Link state, dataset ${datasets.sdwan_metrics.name} (${datasets.sdwan_metrics.id}):
+
+```opal
+filter metric = "vceLinkState" and value = 1
+make_col edge_name:string(labels["edge_name"]), link_name:string(labels["vceLinkName"]), link_state:string(labels["vceLinkState"])
+filter substring(replace_regex(edge_name, /^staged_([0-9]+_)?/i, ""), 0, 7) = "<SITE_CODE>"
+make_col stamped:concat_strings(string(timestamp), "|", link_state)
+statsby newest:max(stamped), group_by(edge_name, link_name)
+make_col link_state:split_part(newest, "|", 2)
+pick_col edge_name, link_name, link_state
+```
+
+Site QoE = the highest link QoE of the links that carry traffic (see the glossary). Give each link its QoE, its state and its color.
+
+## Step 4: SD-WAN path QoE detail (4 hours)
+
+Run this step only when Site QoE is not green, a link is not `stable`, or the user asks about loss, latency or jitter. Dataset ${datasets.sdwan_path_score.name} (${datasets.sdwan_path_score.id}):
+
+```opal
+make_col edge_name:string(labels["edge_name"]), peer:string(labels["vcePathPeerName"]), link_key:lower(substring(string(labels["vcePathIfIntId"]), 2, 32))
+filter substring(replace_regex(edge_name, /^staged_([0-9]+_)?/i, ""), 0, 7) = "<SITE_CODE>"
+statsby samples:count(), fair_or_critical:sum(if(VoiceScore < 10 or VideoScore < 10 or TransactionalScore < 10, 1, 0)), critical:sum(if(VoiceScore = 0 or VideoScore = 0 or TransactionalScore = 0, 1, 0)), group_by(edge_name, link_key, peer, metric_type)
+filter fair_or_critical > 0
+sort desc(critical), desc(fair_or_critical)
+limit 10
+```
+
+Match `link_key` with the `link_key` of step 3 to name the link of each path. Show the top paths as detail. Do not use them to change the site result.
+
+## Step 5: ControlUp synthetic tests (24 hours)
+
+Find the hive at the site with a 1-hour time range, dataset ${datasets.controlup_hive.name} (${datasets.controlup_hive.id}):
+
+```opal
+filter site_code = "<SITE_CODE>"
+statsby last_collected:max(collected_at), group_by(hive_type, hive_id, name, facility_name)
+```
+
+If there is no hive, say "ControlUp has no test location at this site" and go to step 6. Otherwise run this query on each test dataset, with the hive dataset as the second input named `hive`: ${datasets.controlup_test_net_ping.name} (${datasets.controlup_test_net_ping.id}), ${datasets.controlup_test_net_http.name} (${datasets.controlup_test_net_http.id}) and ${datasets.controlup_test_ms_teams.name} (${datasets.controlup_test_ms_teams.id}):
+
+```opal
+join on(hive_id = @hive.hive_id and hive_type = @hive.hive_type), site_code:@hive.site_code
+filter site_code = "<SITE_CODE>"
+statsby tests:count(), failed:sum(if(status = "failure", 1, 0)), avg_latency_ms:avg(latency_ms), avg_loss_pct:avg(packet_loss_pct), group_by(sub_type)
+```
+
+ControlUp alerts that are still open, dataset ${datasets.controlup_alert.name} (${datasets.controlup_alert.id}) with the same `hive` input. The dataset can repeat an observation, so use only the newest state of each scout:
+
+```opal
+join on(hive_id = @hive.hive_id and hive_type = @hive.hive_type), site_code:@hive.site_code
+filter site_code = "<SITE_CODE>"
+make_col stamped:concat_strings(string(event_time), "|", alert_state, "|", alert_level)
+statsby newest:max(stamped), observations:count(), group_by(scout_id, scout_name, sub_type)
+make_col alert_state:split_part(newest, "|", 2), alert_level:split_part(newest, "|", 3)
+filter alert_state = "active"
+pick_col scout_name, sub_type, alert_level, observations
+```
+
+Call these "scouts whose newest alert state in the last 24 hours is active".
+
+## Step 6: MS Teams call quality (24 hours)
+
+Dataset ${datasets.ms_teams_call_records.name} (${datasets.ms_teams_call_records.id}):
+
+```opal
+make_col r:window(row_number(), group_by(call_id), order_by(desc(_c_bucket)))
+filter r = 1
+drop_col r
+filter caller_site_coded = "<SITE_CODE>" or callee_site_coded = "<SITE_CODE>"
+make_col at_caller:coalesce(caller_site_coded = "<SITE_CODE>", false), at_callee:coalesce(callee_site_coded = "<SITE_CODE>", false), poor:rtt_breaches > 0 or packet_loss_breaches > 0 or jitter_breaches > 0
+make_col caller_data:not is_null(coalesce(caller_delay_event_pct, caller_received_quality_event_pct, caller_sent_quality_event_pct, caller_bandwidth_low_event_pct)), callee_data:not is_null(coalesce(callee_delay_event_pct, callee_received_quality_event_pct, callee_sent_quality_event_pct, callee_bandwidth_low_event_pct)), caller_event:coalesce(caller_delay_event_pct > 0 or caller_received_quality_event_pct > 0 or caller_sent_quality_event_pct > 0 or caller_bandwidth_low_event_pct > 0, false), callee_event:coalesce(callee_delay_event_pct > 0 or callee_received_quality_event_pct > 0 or callee_sent_quality_event_pct > 0 or callee_bandwidth_low_event_pct > 0, false)
+make_col site_event:(at_caller and caller_event) or (at_callee and callee_event), site_data:(at_caller and caller_data) or (at_callee and callee_data), site_wifi:(at_caller and coalesce(caller_connection = "wifi", false)) or (at_callee and coalesce(callee_connection = "wifi", false)), site_wifi_signal:case(at_caller and at_callee, if(coalesce(caller_wifi_signal_strength, 101) < coalesce(callee_wifi_signal_strength, 101), caller_wifi_signal_strength, callee_wifi_signal_strength), at_caller, caller_wifi_signal_strength, true, callee_wifi_signal_strength)
+statsby calls:count(), avg_qoe:avg(avg_qoe_score), avg_rtt_ms:avg(avg_rtt_ms), avg_jitter_ms:avg(avg_jitter_ms), avg_loss_pct:avg(avg_packet_loss_pct), poor_calls:sum(if(poor, 1, 0)), poor_site_event_calls:sum(if(poor and site_event, 1, 0)), poor_no_site_event_calls:sum(if(poor and site_data and not site_event, 1, 0)), poor_no_data_calls:sum(if(poor and not site_data, 1, 0)), avg_degradation:avg(avg_audio_degradation), avg_concealed_pct:avg(avg_concealed_samples_pct), wifi_calls:sum(if(site_wifi, 1, 0)), avg_wifi_signal:avg(site_wifi_signal), group_by(qoe_grade)
+```
+
+Give the total calls, the calls by grade, and the poor calls as a count and a percent. Split the poor calls: `poor_site_event_calls` (an endpoint at the site saw network delay, low bandwidth or poor sent or received quality: the site network is a likely cause), `poor_no_site_event_calls` (no network events at the site endpoint: this does not prove a device cause, because the other endpoint's network also counts in the score; check the other endpoint and the device before you name a cause) and `poor_no_data_calls` (no endpoint evidence: no conclusion). When both endpoints are at the site, both count. Give the Wi-Fi calls at the site and their lowest Wi-Fi signal in percent. `avg_audio_degradation` is the network effect on audio in MOS points; `avg_concealed_samples_pct` is audio that the client had to fill in. Calls sent before the service read these fields have no endpoint evidence. Do not show caller or callee names.
+
+## Step 7: Wireless (24 hours)
+
+Dataset ${datasets.wireless_site_health.name} (${datasets.wireless_site_health.id}):
+
+```opal
+filter site_code = "<SITE_CODE>"
+statsby polls:count(), last_poll:max(poll_time), client_health_pct:avg(client_health_pct), ap_health_pct:avg(ap_device_health_pct), clients:avg(client_count), aps:avg(ap_device_count), p1_issues:max(p1_issue_count), p2_issues:max(p2_issue_count), group_by(site_code)
+```
+
+## Step 8: Citrix users at the site (6 hours)
+
+Datasets ${datasets.controlup_citrix_sessions.name} (${datasets.controlup_citrix_sessions.id}) and ${datasets.controlup_citrix_attempts.name} (${datasets.controlup_citrix_attempts.id}). An interval without this site means zero sessions. Attempts lag about 40 minutes.
+
+```opal
+statsby sessions_connected:sum(if(site_code = "<SITE_CODE>", sessions_connected, 0)), group_by(interval_end)
+sort desc(interval_end)
+limit 12
+```
+
+```opal
+filter site_code = "<SITE_CODE>"
+filter interval_end <= query_end_time() - 1h
+timechart 1h, attempts:sum(attempts_total), failed:sum(attempts_failed + attempts_timed_out_or_canceled + attempts_aborted)
+```
+
+Give the sessions now and the user connection failures with the failure percent. Give no color. No rows means no Citrix client IP maps to the site.
+
+## Answer format
+
+1. **Result:** one line with a color for the site, from the SD-WAN rules only (Site QoE, edge state, link state). Name the worst item.
+2. **Site:** name, tier, region, city (step 1).
+3. **SD-WAN:** edges and state, Site QoE, each link with QoE and state, and the path detail if you ran step 4.
+4. **ControlUp:** tests, failures and failure percent by test type; scouts whose newest alert state is active.
+5. **MS Teams:** calls, calls by grade, poor calls split by site network events, no site network events and no evidence, Wi-Fi calls and signal.
+6. **Wireless:** client health, AP health, clients, APs, P1 and P2 issues.
+7. **Citrix users:** connected sessions now, user connection failures and failure percent (step 8).
+8. **Evidence:** a list with the dataset name, dataset ID and time range of every query that you ran, and the row count.
+
+For each source with no rows, write "No data from <dataset name> (<dataset ID>) in the last <time range>". Do not leave a section out.
+
+${glossary}

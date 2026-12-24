@@ -1,0 +1,38 @@
+{
+  "architecture": "external_python_worker",
+  "status": "ZERO_ACCOUNTADMIN_ZERO_USERADMIN_READY",
+  "scope": {
+    "collector_host": "000000000000.collect.observeinc.com:443",
+    "environment": "dev",
+    "observe_tenant_id": "000000000000",
+    "snowflake_database": "NETOPS_DB",
+    "source_schema": "TELEMETRY_STG",
+    "ledger_schema": "OBSERVE_SYNC",
+    "warehouse": "NETOPS_WH_S",
+    "source_tables": [
+      "NETOPS_DB.TELEMETRY_STG.QOE_V2_SITE_QOE",
+      "NETOPS_DB.TELEMETRY_STG.QOE_V2_COMPONENT_SCORE",
+      "NETOPS_DB.TELEMETRY_STG.QOE_V2_EDGE_SCORE",
+      "NETOPS_DB.TELEMETRY_STG.QOE_V2_PATH_SCORE"
+    ]
+  },
+  "roles": {
+    "account_admin_required": false,
+    "user_admin_required": false,
+    "sys_admin_required": false,
+    "schema_admin_role": "NETOPS_ADMIN_ROLE",
+    "warehouse_grant_role": "NETOPS_ADMIN_ROLE",
+    "migration_deploy_role": "NETOPS_ENG_ROLE",
+    "publisher_database_role": "NETOPS_DB.OBS_SYNC_PUBLISHER_DR",
+    "publisher_account_role_input": "{{OBS_SYNC_PUBLISHER_ROLE}}"
+  },
+  "sql_templates": [
+    "01_admin_health_ops_setup.sql",
+    "02_post_object_grants_admin.sql",
+    "03_rollback_admin.sql",
+    "04_read_only_grant_audit.sql"
+  ],
+  "rollback_template": "03_rollback_admin.sql",
+  "read_only_audit_template": "04_read_only_grant_audit.sql",
+  "observe_token_location": "External secret store only (Azure Key Vault <KEY_VAULT_DEV> or reviewer-protected GitHub Environment snowflake-obs_sync-send). Never stored in Snowflake."
+}

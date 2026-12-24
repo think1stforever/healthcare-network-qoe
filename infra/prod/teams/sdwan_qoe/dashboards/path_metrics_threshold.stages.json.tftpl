@@ -1,0 +1,2109 @@
+[
+ {
+  "id": "stage-jeeseg9c",
+  "input": [
+   {
+    "inputName": "SDWAN/QoE/Path_Score_Dynamic",
+    "inputRole": "Data",
+    "datasetId": "${path_score_dynamic_id}",
+    "datasetPath": null,
+    "stageId": null
+   },
+   {
+    "inputName": "peernames",
+    "inputRole": "Data",
+    "datasetId": null,
+    "datasetPath": null,
+    "stageId": "stage-shq0dw1w"
+   },
+   {
+    "inputName": "EdgeDevices",
+    "inputRole": "Data",
+    "datasetId": "41000002",
+    "datasetPath": null,
+    "stageId": null
+   }
+  ],
+  "params": null,
+  "layout": {
+   "cardLinks": [],
+   "dataLinks": [],
+   "dataTableViewState": {
+    "autoExpandColumnWidth": false,
+    "cellValuePresentation": [
+     [
+      "Path QoE",
+      {
+       "numberFormat": {
+        "options": {
+         "style": "decimal"
+        },
+        "thresholds": {
+         "defaultColor": "Blue",
+         "drawType": "Lines",
+         "mode": "Value",
+         "startingColor": "Red",
+         "target": "pill",
+         "thresholds": [
+          {
+           "exceedsColor": "Yellow",
+           "value": 4
+          },
+          {
+           "exceedsColor": "Green",
+           "value": 8
+          }
+         ]
+        }
+       },
+       "stringFormat": {
+        "color": {
+         "valueColors": []
+        }
+       }
+      }
+     ]
+    ],
+    "columnOrderOverride": [
+     [
+      0,
+      "valid_from"
+     ],
+     [
+      1,
+      "valid_to"
+     ]
+    ],
+    "columnVisibility": [
+     [
+      "labels",
+      true
+     ],
+     [
+      "metric_direction",
+      true
+     ],
+     [
+      "metric_type",
+      true
+     ]
+    ],
+    "columnWidths": [
+     [
+      "Path Peer Name",
+      180
+     ]
+    ],
+    "defaultColumnWidth": 70,
+    "disableFixedLeftColumns": false,
+    "minColumnWidth": 60,
+    "preserveCellAndRowSelection": true,
+    "rowHeights": [],
+    "selection": {
+     "cells": {},
+     "columnSelectSequence": [],
+     "columns": {},
+     "highlightState": {},
+     "rows": {},
+     "selectionType": "table"
+    },
+    "tableWidth": 482,
+    "viewType": "Auto"
+   },
+   "disableOutput": false,
+   "hasCustomTimeOverride": false,
+   "index": 0,
+   "inputList": [
+    {
+     "datasetId": "${path_score_dynamic_id}",
+     "id": "query-input-3moe3pwg",
+     "inputName": "SDWAN/QoE/Path_Score_Dynamic",
+     "inputRole": "Data",
+     "isUserInput": true
+    },
+    {
+     "id": "query-input-ofxp3uh6",
+     "inputName": "peernames",
+     "inputRole": "Data",
+     "isUserInput": true,
+     "stageId": "stage-shq0dw1w"
+    },
+    {
+     "datasetId": "41000002",
+     "id": "query-input-a0o3x73o",
+     "inputName": "EdgeDevices",
+     "inputRole": "Data",
+     "isUserInput": true
+    }
+   ],
+   "isInternal": false,
+   "label": "Paths",
+   "managers": [],
+   "queryPresentation": {
+    "initialRollupFilter": {
+     "mode": "Last"
+    },
+    "rollup": {}
+   },
+   "serializable": true,
+   "stageTimeRange": {
+    "display": "Past 4 hours",
+    "endTime": null,
+    "millisFromCurrentTime": 14400000,
+    "originalDisplay": "Past 4 hours",
+    "startTime": null,
+    "timeRangeInfo": {
+     "key": "PRESETS",
+     "name": "Presets",
+     "presetType": "PAST_4_HOURS"
+    }
+   },
+   "steps": [
+    {
+     "customName": "Input",
+     "customSummary": "SDWAN/QoE/Path_Score_Dynamic",
+     "id": "step-vrw85way",
+     "index": 0,
+     "isPinned": false,
+     "opal": [],
+     "type": "InputStep"
+    },
+    {
+     "customSummary": "",
+     "id": "step-dmmtcj0w",
+     "index": 1,
+     "isPinned": false,
+     "opal": [
+      "filter string(labels.edge_name) = $EdgeName",
+      "    or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\")",
+      "  ",
+      "timechart 5m,",
+      "    path_qoe:min(avg(VideoScore,VoiceScore,TransactionalScore)),",
+      "    group_by(labels)",
+      "join ",
+      "    on(string(labels.vcePathGwAddr)=string(@peernames.vceLinkLocalIp))",
+      "    ,peerName:string(@peernames.peerName)",
+      "",
+      "join on(string(labels.logical_id) = @EdgeDevices.logicalId), hubs:string(@EdgeDevices.hubOrder)",
+      "filter contains(hubs,split_part(peerName,\"-\",0))",
+      "",
+      "statsby ",
+      "    Paths:count_distinct(labels),",
+      "    \"Path QoE\":round(avg(path_qoe),2),",
+      "    group_by(\"Path Peer Name\":string(peerName))",
+      "    ",
+      "filter (not is_null(@.\"Path Peer Name\")) ",
+      "    and (not starts_with(@.\"Path Peer Name\", \"vcg\"))",
+      "    and (Paths > 2)",
+      "sort desc(@.\"Path QoE\")"
+     ],
+     "type": "unknown"
+    }
+   ],
+   "type": "table",
+   "viewModel": {
+    "aiQueryGenerationMode": false,
+    "builderOpalTab": "OPAL",
+    "inspectRailCollapsed": true,
+    "inspectRailPinned": false,
+    "inspectRailWidth": 640,
+    "railCollapseState": {
+     "inputsOutputs": false,
+     "minimap": false,
+     "note": true,
+     "script": true
+    },
+    "showTimeRuler": true,
+    "stageOutputHeight": 38.72976338729763,
+    "stageTab": "table",
+    "thumbnailId": "bxcoyvk1"
+   }
+  },
+  "pipeline": "filter string(labels.edge_name) = $EdgeName\n    or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\")\n  \ntimechart 5m,\n    path_qoe:min(avg(VideoScore,VoiceScore,TransactionalScore)),\n    group_by(labels)\njoin \n    on(string(labels.vcePathGwAddr)=string(@peernames.vceLinkLocalIp))\n    ,peerName:string(@peernames.peerName)\n\njoin on(string(labels.logical_id) = @EdgeDevices.logicalId), hubs:string(@EdgeDevices.hubOrder)\nfilter contains(hubs,split_part(peerName,\"-\",0))\n\nstatsby \n    Paths:count_distinct(labels),\n    \"Path QoE\":round(avg(path_qoe),2),\n    group_by(\"Path Peer Name\":string(peerName))\n    \nfilter (not is_null(@.\"Path Peer Name\")) \n    and (not starts_with(@.\"Path Peer Name\", \"vcg\"))\n    and (Paths > 2)\nsort desc(@.\"Path QoE\")"
+ },
+ {
+  "id": "stage-x7rdkjrb",
+  "input": [
+   {
+    "inputName": "SDWAN/QoE/Path_Score_Dynamic",
+    "inputRole": "Data",
+    "datasetId": "${path_score_dynamic_id}",
+    "datasetPath": null,
+    "stageId": null
+   },
+   {
+    "inputName": "peernames",
+    "inputRole": "Data",
+    "datasetId": null,
+    "datasetPath": null,
+    "stageId": "stage-shq0dw1w"
+   }
+  ],
+  "params": null,
+  "layout": {
+   "cardLinks": [],
+   "dataLinks": [],
+   "dataTableViewState": {
+    "autoExpandColumnWidth": false,
+    "cellValuePresentation": [],
+    "columnOrderOverride": [
+     [
+      0,
+      "valid_from"
+     ],
+     [
+      1,
+      "valid_to"
+     ]
+    ],
+    "columnVisibility": [
+     [
+      "labels",
+      true
+     ],
+     [
+      "metric_direction",
+      true
+     ],
+     [
+      "metric_type",
+      true
+     ]
+    ],
+    "columnWidths": [],
+    "defaultColumnWidth": 70,
+    "disableFixedLeftColumns": false,
+    "minColumnWidth": 60,
+    "preserveCellAndRowSelection": true,
+    "rowHeights": [],
+    "selection": {
+     "cells": {},
+     "columnSelectSequence": [],
+     "columns": {},
+     "highlightState": {},
+     "rows": {},
+     "selectionType": "table"
+    },
+    "tableWidth": 1284,
+    "viewType": "Auto"
+   },
+   "disableOutput": false,
+   "hasCustomTimeOverride": false,
+   "index": 1,
+   "inputList": [
+    {
+     "datasetId": "${path_score_dynamic_id}",
+     "id": "query-input-3moe3pwg",
+     "inputName": "SDWAN/QoE/Path_Score_Dynamic",
+     "inputRole": "Data",
+     "isUserInput": true
+    },
+    {
+     "id": "query-input-9i5odvor",
+     "inputName": "peernames",
+     "inputRole": "Data",
+     "isUserInput": true,
+     "stageId": "stage-shq0dw1w"
+    }
+   ],
+   "isInternal": false,
+   "label": "Voice",
+   "managers": [
+    {
+     "id": "2fe65ujr",
+     "isDisabled": false,
+     "type": "Vis",
+     "vegaVis": {
+      "aggregation": "last-non-null",
+      "style": {
+       "label": "Voice"
+      },
+      "type": "SingleStat",
+      "y": "Voice",
+      "yConfig": {
+       "color": {
+        "config": {
+         "colorConfigType": "Threshold",
+         "thresholds": {
+          "defaultColor": "Blue",
+          "drawType": "Lines",
+          "mode": "Value",
+          "startingColor": "Red",
+          "thresholds": [
+           {
+            "exceedsColor": "Yellow",
+            "value": 4
+           },
+           {
+            "exceedsColor": "Green",
+            "value": 8
+           }
+          ]
+         }
+        },
+        "field": "Voice"
+       },
+       "format": {
+        "options": {
+         "maximumFractionDigits": 2,
+         "minimumFractionDigits": 2,
+         "notation": "compact"
+        }
+       }
+      }
+     }
+    }
+   ],
+   "queryPresentation": {
+    "initialRollupFilter": {
+     "mode": "Last"
+    },
+    "rollup": {}
+   },
+   "serializable": true,
+   "stageTimeRange": {
+    "display": "Past 4 hours",
+    "endTime": null,
+    "millisFromCurrentTime": 14400000,
+    "originalDisplay": "Past 4 hours",
+    "startTime": null,
+    "timeRangeInfo": {
+     "key": "PRESETS",
+     "name": "Presets",
+     "presetType": "PAST_4_HOURS"
+    }
+   },
+   "steps": [
+    {
+     "customName": "Input",
+     "customSummary": "SDWAN/QoE/Path_Score_Dynamic",
+     "id": "step-ggf1tblk",
+     "index": 0,
+     "isPinned": false,
+     "opal": [],
+     "type": "InputStep"
+    },
+    {
+     "customSummary": "",
+     "id": "step-gvbv5ksf",
+     "index": 1,
+     "isPinned": false,
+     "opal": [
+      "join ",
+      "    on(string(labels.vcePathGwAddr)=string(@peernames.vceLinkLocalIp))",
+      "    ,peerName:string(@peernames.peerName)",
+      "filter (string(labels.edge_name) = $EdgeName",
+      "    or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\"))",
+      "    and ",
+      "       (string(peerName) = $pathPeerName ",
+      "        or (is_null($pathPeerName) and (not starts_with(labels.vcePathPeerName, \"vcg\"))))",
+      "",
+      "timechart 5m,",
+      "    voice_qoe:min(VoiceScore),",
+      "    group_by(labels)",
+      "    ",
+      "statsby ",
+      "    \"Voice\":round(avg(voice_qoe),2),",
+      "    group_by()"
+     ],
+     "type": "unknown"
+    }
+   ],
+   "type": "table",
+   "viewModel": {
+    "aiQueryGenerationMode": false,
+    "builderOpalTab": "OPAL",
+    "inspectRailCollapsed": true,
+    "inspectRailPinned": false,
+    "inspectRailWidth": 640,
+    "railCollapseState": {
+     "inputsOutputs": false,
+     "minimap": false,
+     "note": true,
+     "script": true
+    },
+    "showTimeRuler": true,
+    "stageOutputHeight": 56.14250614250614,
+    "stageTab": "vis",
+    "thumbnailId": "0vmu29td"
+   }
+  },
+  "pipeline": "join \n    on(string(labels.vcePathGwAddr)=string(@peernames.vceLinkLocalIp))\n    ,peerName:string(@peernames.peerName)\nfilter (string(labels.edge_name) = $EdgeName\n    or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\"))\n    and \n       (string(peerName) = $pathPeerName \n        or (is_null($pathPeerName) and (not starts_with(labels.vcePathPeerName, \"vcg\"))))\n\ntimechart 5m,\n    voice_qoe:min(VoiceScore),\n    group_by(labels)\n    \nstatsby \n    \"Voice\":round(avg(voice_qoe),2),\n    group_by()"
+ },
+ {
+  "id": "stage-7egozj67",
+  "input": [
+   {
+    "inputName": "SDWAN/QoE/Path_Score_Dynamic",
+    "inputRole": "Data",
+    "datasetId": "${path_score_dynamic_id}",
+    "datasetPath": null,
+    "stageId": null
+   },
+   {
+    "inputName": "peernames",
+    "inputRole": "Data",
+    "datasetId": null,
+    "datasetPath": null,
+    "stageId": "stage-shq0dw1w"
+   }
+  ],
+  "params": null,
+  "layout": {
+   "cardLinks": [],
+   "dataLinks": [],
+   "dataTableViewState": {
+    "autoExpandColumnWidth": false,
+    "cellValuePresentation": [],
+    "columnOrderOverride": [
+     [
+      0,
+      "valid_from"
+     ],
+     [
+      1,
+      "valid_to"
+     ]
+    ],
+    "columnVisibility": [
+     [
+      "labels",
+      true
+     ],
+     [
+      "metric_direction",
+      true
+     ],
+     [
+      "metric_type",
+      true
+     ]
+    ],
+    "columnWidths": [],
+    "defaultColumnWidth": 70,
+    "disableFixedLeftColumns": false,
+    "minColumnWidth": 60,
+    "preserveCellAndRowSelection": true,
+    "rowHeights": [],
+    "selection": {
+     "cells": {},
+     "columnSelectSequence": [],
+     "columns": {},
+     "highlightState": {},
+     "rows": {},
+     "selectionType": "table"
+    },
+    "tableWidth": 1636,
+    "viewType": "Auto"
+   },
+   "disableOutput": false,
+   "hasCustomTimeOverride": false,
+   "index": 2,
+   "inputList": [
+    {
+     "datasetId": "${path_score_dynamic_id}",
+     "id": "query-input-3moe3pwg",
+     "inputName": "SDWAN/QoE/Path_Score_Dynamic",
+     "inputRole": "Data",
+     "isUserInput": true
+    },
+    {
+     "id": "query-input-avwn89n3",
+     "inputName": "peernames",
+     "inputRole": "Data",
+     "isUserInput": true,
+     "stageId": "stage-shq0dw1w"
+    }
+   ],
+   "isInternal": false,
+   "managers": [
+    {
+     "id": "9mzqsipx",
+     "isDisabled": false,
+     "type": "Vis",
+     "vegaVis": {
+      "aggregation": "last-non-null",
+      "style": {
+       "label": "Video"
+      },
+      "type": "SingleStat",
+      "y": "Voice",
+      "yConfig": {
+       "color": {
+        "config": {
+         "colorConfigType": "Threshold",
+         "thresholds": {
+          "defaultColor": "Blue",
+          "drawType": "Lines",
+          "mode": "Value",
+          "startingColor": "Red",
+          "thresholds": [
+           {
+            "exceedsColor": "Yellow",
+            "value": 4
+           },
+           {
+            "exceedsColor": "Green",
+            "value": 8
+           }
+          ]
+         }
+        },
+        "field": "Voice"
+       },
+       "format": {
+        "options": {
+         "maximumFractionDigits": 2,
+         "minimumFractionDigits": 2,
+         "notation": "compact"
+        }
+       }
+      }
+     }
+    }
+   ],
+   "queryPresentation": {
+    "initialRollupFilter": {
+     "mode": "Last"
+    },
+    "rollup": {}
+   },
+   "serializable": true,
+   "stageTimeRange": {
+    "display": "Past 4 hours",
+    "endTime": null,
+    "millisFromCurrentTime": 14400000,
+    "originalDisplay": "Past 4 hours",
+    "startTime": null,
+    "timeRangeInfo": {
+     "key": "PRESETS",
+     "name": "Presets",
+     "presetType": "PAST_4_HOURS"
+    }
+   },
+   "steps": [
+    {
+     "customName": "Input",
+     "customSummary": "SDWAN/QoE/Path_Score_Dynamic",
+     "id": "step-m8b3saw9",
+     "index": 0,
+     "isPinned": false,
+     "opal": [],
+     "type": "InputStep"
+    },
+    {
+     "customSummary": "",
+     "id": "step-iqimhug8",
+     "index": 1,
+     "isPinned": false,
+     "opal": [
+      "join ",
+      "    on(string(labels.vcePathGwAddr)=string(@peernames.vceLinkLocalIp))",
+      "    ,peerName:string(@peernames.peerName)",
+      "filter (string(labels.edge_name) = $EdgeName",
+      "    or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\"))",
+      "    and ",
+      "       (string(peerName) = $pathPeerName ",
+      "        or (is_null($pathPeerName) and (not starts_with(labels.vcePathPeerName, \"vcg\"))))",
+      "",
+      "timechart 5m,",
+      "    video_qoe:min(VideoScore),",
+      "    group_by(labels)",
+      "    ",
+      "statsby ",
+      "    \"Voice\":round(avg(video_qoe),2),",
+      "    group_by()",
+      ""
+     ],
+     "type": "unknown"
+    }
+   ],
+   "type": "table",
+   "viewModel": {
+    "aiQueryGenerationMode": false,
+    "builderOpalTab": "OPAL",
+    "inspectRailCollapsed": true,
+    "inspectRailPinned": false,
+    "inspectRailWidth": 640,
+    "railCollapseState": {
+     "inputsOutputs": false,
+     "minimap": false,
+     "note": true,
+     "script": true
+    },
+    "showTimeRuler": true,
+    "stageOutputHeight": 48.648648648648646,
+    "stageTab": "vis",
+    "thumbnailId": "v21jf2tc"
+   }
+  },
+  "pipeline": "join \n    on(string(labels.vcePathGwAddr)=string(@peernames.vceLinkLocalIp))\n    ,peerName:string(@peernames.peerName)\nfilter (string(labels.edge_name) = $EdgeName\n    or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\"))\n    and \n       (string(peerName) = $pathPeerName \n        or (is_null($pathPeerName) and (not starts_with(labels.vcePathPeerName, \"vcg\"))))\n\ntimechart 5m,\n    video_qoe:min(VideoScore),\n    group_by(labels)\n    \nstatsby \n    \"Voice\":round(avg(video_qoe),2),\n    group_by()\n"
+ },
+ {
+  "id": "stage-98ilbb4c",
+  "input": [
+   {
+    "inputName": "SDWAN/QoE/Path_Score_Dynamic",
+    "inputRole": "Data",
+    "datasetId": "${path_score_dynamic_id}",
+    "datasetPath": null,
+    "stageId": null
+   },
+   {
+    "inputName": "peernames",
+    "inputRole": "Data",
+    "datasetId": null,
+    "datasetPath": null,
+    "stageId": "stage-shq0dw1w"
+   }
+  ],
+  "params": null,
+  "layout": {
+   "cardLinks": [],
+   "dataLinks": [],
+   "dataTableViewState": {
+    "autoExpandColumnWidth": false,
+    "cellValuePresentation": [],
+    "columnOrderOverride": [
+     [
+      0,
+      "valid_from"
+     ],
+     [
+      1,
+      "valid_to"
+     ]
+    ],
+    "columnVisibility": [
+     [
+      "labels",
+      true
+     ],
+     [
+      "metric_direction",
+      true
+     ],
+     [
+      "metric_type",
+      true
+     ]
+    ],
+    "columnWidths": [],
+    "defaultColumnWidth": 70,
+    "disableFixedLeftColumns": false,
+    "minColumnWidth": 60,
+    "preserveCellAndRowSelection": true,
+    "rowHeights": [],
+    "selection": {
+     "cells": {},
+     "columnSelectSequence": [],
+     "columns": {},
+     "highlightState": {},
+     "rows": {},
+     "selectionType": "table"
+    },
+    "tableWidth": 1636,
+    "viewType": "Auto"
+   },
+   "disableOutput": false,
+   "hasCustomTimeOverride": false,
+   "index": 3,
+   "inputList": [
+    {
+     "datasetId": "${path_score_dynamic_id}",
+     "id": "query-input-3moe3pwg",
+     "inputName": "SDWAN/QoE/Path_Score_Dynamic",
+     "inputRole": "Data",
+     "isUserInput": true
+    },
+    {
+     "id": "query-input-rxxxkh2y",
+     "inputName": "peernames",
+     "inputRole": "Data",
+     "isUserInput": true,
+     "stageId": "stage-shq0dw1w"
+    }
+   ],
+   "isInternal": false,
+   "managers": [
+    {
+     "id": "n74gkprq",
+     "isDisabled": false,
+     "type": "Vis",
+     "vegaVis": {
+      "aggregation": "last-non-null",
+      "style": {
+       "label": "Transactional"
+      },
+      "type": "SingleStat",
+      "y": "Voice",
+      "yConfig": {
+       "color": {
+        "config": {
+         "colorConfigType": "Threshold",
+         "thresholds": {
+          "defaultColor": "Blue",
+          "drawType": "Lines",
+          "mode": "Value",
+          "startingColor": "Red",
+          "thresholds": [
+           {
+            "exceedsColor": "Yellow",
+            "value": 4
+           },
+           {
+            "exceedsColor": "Green",
+            "value": 8
+           }
+          ]
+         }
+        },
+        "field": "Voice"
+       },
+       "format": {
+        "options": {
+         "maximumFractionDigits": 2,
+         "minimumFractionDigits": 2,
+         "notation": "compact"
+        }
+       }
+      }
+     }
+    }
+   ],
+   "queryPresentation": {
+    "initialRollupFilter": {
+     "mode": "Last"
+    },
+    "rollup": {}
+   },
+   "serializable": true,
+   "stageTimeRange": {
+    "display": "Past 4 hours",
+    "endTime": null,
+    "millisFromCurrentTime": 14400000,
+    "originalDisplay": "Past 4 hours",
+    "startTime": null,
+    "timeRangeInfo": {
+     "key": "PRESETS",
+     "name": "Presets",
+     "presetType": "PAST_4_HOURS"
+    }
+   },
+   "steps": [
+    {
+     "customName": "Input",
+     "customSummary": "SDWAN/QoE/Path_Score_Dynamic",
+     "id": "step-16275vp6",
+     "index": 0,
+     "isPinned": false,
+     "opal": [],
+     "type": "InputStep"
+    },
+    {
+     "customSummary": "",
+     "id": "step-vmi9gnxo",
+     "index": 1,
+     "isPinned": false,
+     "opal": [
+      "join ",
+      "    on(string(labels.vcePathGwAddr)=string(@peernames.vceLinkLocalIp))",
+      "    ,peerName:string(@peernames.peerName)",
+      "filter (string(labels.edge_name) = $EdgeName",
+      "    or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\"))",
+      "    and ",
+      "       (string(peerName) = $pathPeerName ",
+      "        or (is_null($pathPeerName) and (not starts_with(labels.vcePathPeerName, \"vcg\"))))",
+      "",
+      "timechart 5m,",
+      "    txn_qoe:min(TransactionalScore),",
+      "    group_by(labels)",
+      "    ",
+      "statsby ",
+      "    \"Voice\":round(avg(txn_qoe),2),",
+      "    group_by()",
+      ""
+     ],
+     "type": "unknown"
+    }
+   ],
+   "type": "table",
+   "viewModel": {
+    "aiQueryGenerationMode": false,
+    "builderOpalTab": "OPAL",
+    "inspectRailCollapsed": true,
+    "inspectRailPinned": false,
+    "inspectRailWidth": 640,
+    "railCollapseState": {
+     "inputsOutputs": false,
+     "minimap": false,
+     "note": true,
+     "script": true
+    },
+    "showTimeRuler": true,
+    "stageOutputHeight": 48.648648648648646,
+    "stageTab": "vis",
+    "thumbnailId": "qa3xehma"
+   }
+  },
+  "pipeline": "join \n    on(string(labels.vcePathGwAddr)=string(@peernames.vceLinkLocalIp))\n    ,peerName:string(@peernames.peerName)\nfilter (string(labels.edge_name) = $EdgeName\n    or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\"))\n    and \n       (string(peerName) = $pathPeerName \n        or (is_null($pathPeerName) and (not starts_with(labels.vcePathPeerName, \"vcg\"))))\n\ntimechart 5m,\n    txn_qoe:min(TransactionalScore),\n    group_by(labels)\n    \nstatsby \n    \"Voice\":round(avg(txn_qoe),2),\n    group_by()\n"
+ },
+ {
+  "id": "stage-yvcqubzc",
+  "input": [
+   {
+    "inputName": "SDWAN/QoE/Path_Score/Prod",
+    "inputRole": "Data",
+    "datasetId": "${path_score_id}",
+    "datasetPath": null,
+    "stageId": null
+   }
+  ],
+  "params": null,
+  "layout": {
+   "cardLinks": [],
+   "dataLinks": [],
+   "dataTableViewState": {
+    "autoExpandColumnWidth": false,
+    "cellValuePresentation": [],
+    "columnOrderOverride": [
+     [
+      0,
+      "valid_from"
+     ],
+     [
+      1,
+      "valid_to"
+     ]
+    ],
+    "columnVisibility": [
+     [
+      "labels",
+      true
+     ],
+     [
+      "metric_direction",
+      true
+     ],
+     [
+      "metric_type",
+      true
+     ]
+    ],
+    "columnWidths": [],
+    "defaultColumnWidth": 70,
+    "disableFixedLeftColumns": false,
+    "minColumnWidth": 60,
+    "preserveCellAndRowSelection": true,
+    "rowHeights": [],
+    "selection": {
+     "cells": {},
+     "columnSelectSequence": [],
+     "columns": {},
+     "highlightState": {},
+     "rows": {},
+     "selectionType": "table"
+    },
+    "tableWidth": 1284,
+    "viewType": "Auto"
+   },
+   "disableOutput": false,
+   "hasCustomTimeOverride": false,
+   "index": 4,
+   "inputList": [
+    {
+     "datasetId": "${path_score_id}",
+     "id": "query-input-b5lht7ec",
+     "inputName": "SDWAN/QoE/Path_Score/Prod",
+     "inputRole": "Data",
+     "isUserInput": true
+    }
+   ],
+   "isInternal": false,
+   "label": "edgenames",
+   "managers": [],
+   "queryPresentation": {
+    "initialRollupFilter": {
+     "mode": "Last"
+    },
+    "rollup": {}
+   },
+   "serializable": true,
+   "stageTimeRange": {
+    "display": "Past 4 hours",
+    "endTime": null,
+    "millisFromCurrentTime": 14400000,
+    "originalDisplay": "Past 4 hours",
+    "startTime": null,
+    "timeRangeInfo": {
+     "key": "PRESETS",
+     "name": "Presets",
+     "presetType": "PAST_4_HOURS"
+    }
+   },
+   "steps": [
+    {
+     "customName": "Input",
+     "customSummary": "SDWAN/QoE/Path_Score/Prod",
+     "id": "step-oehwznng",
+     "index": 0,
+     "isPinned": false,
+     "opal": [],
+     "type": "InputStep"
+    },
+    {
+     "customSummary": "",
+     "id": "step-1d4nb3qc",
+     "index": 1,
+     "isPinned": false,
+     "opal": [
+      "make_col edge_name:string(labels.edge_name)",
+      "statsby group_by(edge_name)"
+     ],
+     "type": "unknown"
+    }
+   ],
+   "type": "table",
+   "viewModel": {
+    "aiQueryGenerationMode": false,
+    "builderOpalTab": "OPAL",
+    "inspectRailCollapsed": true,
+    "inspectRailPinned": false,
+    "inspectRailWidth": 640,
+    "railCollapseState": {
+     "inputsOutputs": false,
+     "minimap": false,
+     "note": true,
+     "script": true
+    },
+    "showTimeRuler": true,
+    "stageTab": "table",
+    "thumbnailId": "u20gdi8z"
+   }
+  },
+  "pipeline": "make_col edge_name:string(labels.edge_name)\nstatsby group_by(edge_name)"
+ },
+ {
+  "id": "stage-shq0dw1w",
+  "input": [
+   {
+    "inputName": "SDWAN/Prometheus Metrics",
+    "inputRole": "Data",
+    "datasetId": "41000001",
+    "datasetPath": null,
+    "stageId": null
+   }
+  ],
+  "params": null,
+  "layout": {
+   "cardLinks": [],
+   "dataLinks": [],
+   "dataTableViewState": {
+    "autoExpandColumnWidth": false,
+    "cellValuePresentation": [],
+    "columnOrderOverride": [
+     [
+      0,
+      "valid_from"
+     ],
+     [
+      1,
+      "valid_to"
+     ]
+    ],
+    "columnVisibility": [
+     [
+      "labels",
+      true
+     ],
+     [
+      "metric_direction",
+      true
+     ],
+     [
+      "metric_type",
+      true
+     ]
+    ],
+    "columnWidths": [],
+    "defaultColumnWidth": 70,
+    "disableFixedLeftColumns": false,
+    "minColumnWidth": 60,
+    "preserveCellAndRowSelection": true,
+    "rowHeights": [],
+    "selection": {
+     "cells": {},
+     "columnSelectSequence": [],
+     "columns": {},
+     "highlightState": {},
+     "rows": {},
+     "selectionType": "table"
+    },
+    "tableWidth": 1284,
+    "viewType": "Auto"
+   },
+   "disableOutput": false,
+   "hasCustomTimeOverride": false,
+   "index": 5,
+   "inputList": [
+    {
+     "datasetId": "41000001",
+     "id": "query-input-b5lht7ec",
+     "inputName": "SDWAN/Prometheus Metrics",
+     "inputRole": "Data",
+     "isUserInput": true
+    }
+   ],
+   "isInternal": false,
+   "label": "peernames",
+   "managers": [],
+   "queryPresentation": {
+    "initialRollupFilter": {
+     "mode": "Last"
+    },
+    "rollup": {}
+   },
+   "serializable": true,
+   "stageTimeRange": {
+    "display": "Past 4 hours",
+    "endTime": null,
+    "millisFromCurrentTime": 14400000,
+    "originalDisplay": "Past 4 hours",
+    "startTime": null,
+    "timeRangeInfo": {
+     "key": "PRESETS",
+     "name": "Presets",
+     "presetType": "PAST_4_HOURS"
+    }
+   },
+   "steps": [
+    {
+     "customName": "Input",
+     "customSummary": "SDWAN/Prometheus Metrics",
+     "id": "step-s96v4h78",
+     "index": 0,
+     "isPinned": false,
+     "opal": [],
+     "type": "InputStep"
+    },
+    {
+     "customSummary": "",
+     "id": "step-is2jr08i",
+     "index": 1,
+     "isPinned": false,
+     "opal": [
+      "filter in(metric",
+      "            ,\"vceLinkLocalIp\"",
+      "       )",
+      "",
+      "//statsby group_by(metric)",
+      "statsby group_by(",
+      "            vceLinkLocalIp:string(labels.vceLinkLocalIp)",
+      "            ,peerName:string(labels.edge_name)",
+      "            ,vceLinkName:string(labels.vceLinkName)",
+      "            ,logical_id:string(labels.logical_id)",
+      "        )"
+     ],
+     "type": "unknown"
+    }
+   ],
+   "type": "table",
+   "viewModel": {
+    "aiQueryGenerationMode": false,
+    "builderOpalTab": "OPAL",
+    "inspectRailCollapsed": true,
+    "inspectRailPinned": false,
+    "inspectRailWidth": 640,
+    "railCollapseState": {
+     "inputsOutputs": false,
+     "minimap": false,
+     "note": true,
+     "script": true
+    },
+    "showTimeRuler": true,
+    "stageOutputHeight": 46.4508094645081,
+    "stageTab": "table",
+    "thumbnailId": "mpwdllhi"
+   }
+  },
+  "pipeline": "filter in(metric\n            ,\"vceLinkLocalIp\"\n       )\n\n//statsby group_by(metric)\nstatsby group_by(\n            vceLinkLocalIp:string(labels.vceLinkLocalIp)\n            ,peerName:string(labels.edge_name)\n            ,vceLinkName:string(labels.vceLinkName)\n            ,logical_id:string(labels.logical_id)\n        )"
+ },
+ {
+  "id": "stage-stk7d5z5",
+  "input": [
+   {
+    "inputName": "SDWAN/Prometheus Metrics",
+    "inputRole": "Data",
+    "datasetId": "41000001",
+    "datasetPath": null,
+    "stageId": null
+   },
+   {
+    "inputName": "peernames",
+    "inputRole": "Data",
+    "datasetId": null,
+    "datasetPath": null,
+    "stageId": "stage-shq0dw1w"
+   }
+  ],
+  "params": null,
+  "layout": {
+   "cardLinks": [],
+   "dataLinks": [],
+   "dataTableViewState": {
+    "autoExpandColumnWidth": false,
+    "cellValuePresentation": [],
+    "columnOrderOverride": [],
+    "columnVisibility": [],
+    "columnWidths": [],
+    "defaultColumnWidth": 70,
+    "disableFixedLeftColumns": false,
+    "minColumnWidth": 60,
+    "preserveCellAndRowSelection": true,
+    "rowHeights": [],
+    "selection": {
+     "cells": {},
+     "columnSelectSequence": [],
+     "columns": {},
+     "highlightState": {},
+     "rows": {},
+     "selectionType": "table"
+    },
+    "tableWidth": 1636,
+    "viewType": "Auto"
+   },
+   "disableOutput": false,
+   "hasCustomTimeOverride": false,
+   "index": 6,
+   "inputList": [
+    {
+     "datasetId": "41000001",
+     "id": "query-input-ysebi00z",
+     "inputName": "SDWAN/Prometheus Metrics",
+     "inputRole": "Data",
+     "isUserInput": true
+    },
+    {
+     "id": "query-input-1xykgw8x",
+     "inputName": "peernames",
+     "inputRole": "Data",
+     "isUserInput": true,
+     "stageId": "stage-shq0dw1w"
+    }
+   ],
+   "isInternal": false,
+   "label": "TX",
+   "managers": [
+    {
+     "id": "51kwypxq",
+     "isDisabled": false,
+     "type": "Vis",
+     "vegaVis": {
+      "colorConfig": {
+       "config": {
+        "colorMapping": [
+         {
+          "color": "",
+          "key": ""
+         }
+        ]
+       }
+      },
+      "legend": {
+       "type": "list",
+       "visible": true
+      },
+      "lineConfig": {
+       "areaFillType": "TranslucentFill"
+      },
+      "type": "LineChart",
+      "x": "valid_from",
+      "xConfig": {
+       "valueFormat": {
+        "notation": "compact"
+       }
+      },
+      "y": [
+       "value"
+      ],
+      "yConfig": {
+       "show": true,
+       "valueFormat": {
+        "options": {
+         "notation": "compact"
+        }
+       }
+      }
+     }
+    }
+   ],
+   "queryPresentation": {
+    "initialRollupFilter": {
+     "mode": "Last"
+    },
+    "rollup": {}
+   },
+   "serializable": true,
+   "stageTimeRange": {
+    "display": "Past 4 hours",
+    "endTime": null,
+    "millisFromCurrentTime": 14400000,
+    "originalDisplay": "Past 4 hours",
+    "startTime": null,
+    "timeRangeInfo": {
+     "key": "PRESETS",
+     "name": "Presets",
+     "presetType": "PAST_4_HOURS"
+    }
+   },
+   "steps": [
+    {
+     "customName": "Input",
+     "customSummary": "SDWAN/Prometheus Metrics",
+     "id": "step-9du5kyhu",
+     "index": 0,
+     "isPinned": false,
+     "opal": [],
+     "type": "InputStep"
+    },
+    {
+     "customSummary": "",
+     "id": "step-o1m6i7re",
+     "index": 1,
+     "isPinned": false,
+     "opal": [
+      "@LOSS_SQ <- @\"SDWAN/Prometheus Metrics\"{",
+      "    join ",
+      "        on(string(labels.vcePathGwAddr)=string(@peernames.vceLinkLocalIp))",
+      "        ,peerName:string(@peernames.peerName)",
+      "    filter (string(labels.edge_name) = $EdgeName",
+      "                or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\"))",
+      "           and (string(peerName) = $pathPeerName or is_null($pathPeerName)) ",
+      "        ",
+      "    ",
+      "    make_col logicalId:string(labels.logical_id)",
+      "    ",
+      "    follow logicalId=@\"SDWAN/Prometheus Metrics\".labels.logical_id",
+      "        ",
+      "    align 5m, ",
+      "      value: ((avg(m(\"vceLinkTxLostPktGauge\"))/avg(m(\"vceLinkTotTxPkts\")))*100)",
+      "    ",
+      "    make_col vceLinkName:string(labels.vceLinkName)",
+      "    ",
+      "    aggregate value:sum(value), group_by(vceLinkName)",
+      "    ",
+      "    filter $metricType = \"Loss\"",
+      "}",
+      "",
+      "@LATENCY_SQ <- @\"SDWAN/Prometheus Metrics\"{",
+      "    join ",
+      "        on(string(labels.vcePathGwAddr)=string(@peernames.vceLinkLocalIp))",
+      "        ,peerName:string(@peernames.peerName)",
+      "    filter (string(labels.edge_name) = $EdgeName",
+      "                or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\"))",
+      "           and (string(peerName) = $pathPeerName or is_null($pathPeerName)) ",
+      "    ",
+      "    make_col logicalId:string(labels.logical_id)",
+      "    ",
+      "    follow logicalId=@\"SDWAN/Prometheus Metrics\".labels.logical_id",
+      "    ",
+      "    align 5m, ",
+      "      value: avg(m(\"vceLinkTxLatencyGauge\"))",
+      "    ",
+      "    make_col vceLinkName:string(labels.vceLinkName)",
+      "    ",
+      "    aggregate value:sum(value), group_by(vceLinkName)",
+      "",
+      "    filter $metricType = \"Latency\" or is_null($metricType)",
+      "}",
+      "",
+      "@JITT_SQ <- @\"SDWAN/Prometheus Metrics\"{",
+      "    join ",
+      "        on(string(labels.vcePathGwAddr)=string(@peernames.vceLinkLocalIp))",
+      "        ,peerName:string(@peernames.peerName)",
+      "    filter (string(labels.edge_name) = $EdgeName",
+      "                or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\"))",
+      "           and (string(peerName) = $pathPeerName or is_null($pathPeerName)) ",
+      "    ",
+      "    make_col logicalId:string(labels.logical_id)",
+      "    ",
+      "    follow logicalId=@\"SDWAN/Prometheus Metrics\".labels.logical_id",
+      "        ",
+      "    align 5m,",
+      "      value: avg(m(\"vceLinkTxJitterGauge\"))",
+      "        ",
+      "    make_col vceLinkName:string(labels.vceLinkName)",
+      "    ",
+      "    aggregate value:sum(value), group_by(vceLinkName)",
+      "    ",
+      "    filter $metricType = \"Jitter\"",
+      "}",
+      "",
+      "@UNION_SQ <- @JITT_SQ{",
+      "    union @LOSS_SQ, @LATENCY_SQ",
+      "    aggregate value: any_not_null(value), group_by(vceLinkName)",
+      "}",
+      "",
+      "<- @UNION_SQ{}"
+     ],
+     "type": "unknown"
+    }
+   ],
+   "type": "table",
+   "viewModel": {
+    "aiQueryGenerationMode": false,
+    "builderOpalTab": "OPAL",
+    "inspectRailCollapsed": true,
+    "inspectRailPinned": false,
+    "inspectRailWidth": 640,
+    "railCollapseState": {
+     "inputsOutputs": false,
+     "minimap": false,
+     "note": true,
+     "script": true
+    },
+    "showTimeRuler": true,
+    "stageOutputHeight": 56.16438356164384,
+    "stageTab": "vis",
+    "thumbnailId": "2drb0puj"
+   }
+  },
+  "pipeline": "@LOSS_SQ <- @\"SDWAN/Prometheus Metrics\"{\n    join \n        on(string(labels.vcePathGwAddr)=string(@peernames.vceLinkLocalIp))\n        ,peerName:string(@peernames.peerName)\n    filter (string(labels.edge_name) = $EdgeName\n                or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\"))\n           and (string(peerName) = $pathPeerName or is_null($pathPeerName)) \n        \n    \n    make_col logicalId:string(labels.logical_id)\n    \n    follow logicalId=@\"SDWAN/Prometheus Metrics\".labels.logical_id\n        \n    align 5m, \n      value: ((avg(m(\"vceLinkTxLostPktGauge\"))/avg(m(\"vceLinkTotTxPkts\")))*100)\n    \n    make_col vceLinkName:string(labels.vceLinkName)\n    \n    aggregate value:sum(value), group_by(vceLinkName)\n    \n    filter $metricType = \"Loss\"\n}\n\n@LATENCY_SQ <- @\"SDWAN/Prometheus Metrics\"{\n    join \n        on(string(labels.vcePathGwAddr)=string(@peernames.vceLinkLocalIp))\n        ,peerName:string(@peernames.peerName)\n    filter (string(labels.edge_name) = $EdgeName\n                or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\"))\n           and (string(peerName) = $pathPeerName or is_null($pathPeerName)) \n    \n    make_col logicalId:string(labels.logical_id)\n    \n    follow logicalId=@\"SDWAN/Prometheus Metrics\".labels.logical_id\n    \n    align 5m, \n      value: avg(m(\"vceLinkTxLatencyGauge\"))\n    \n    make_col vceLinkName:string(labels.vceLinkName)\n    \n    aggregate value:sum(value), group_by(vceLinkName)\n\n    filter $metricType = \"Latency\" or is_null($metricType)\n}\n\n@JITT_SQ <- @\"SDWAN/Prometheus Metrics\"{\n    join \n        on(string(labels.vcePathGwAddr)=string(@peernames.vceLinkLocalIp))\n        ,peerName:string(@peernames.peerName)\n    filter (string(labels.edge_name) = $EdgeName\n                or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\"))\n           and (string(peerName) = $pathPeerName or is_null($pathPeerName)) \n    \n    make_col logicalId:string(labels.logical_id)\n    \n    follow logicalId=@\"SDWAN/Prometheus Metrics\".labels.logical_id\n        \n    align 5m,\n      value: avg(m(\"vceLinkTxJitterGauge\"))\n        \n    make_col vceLinkName:string(labels.vceLinkName)\n    \n    aggregate value:sum(value), group_by(vceLinkName)\n    \n    filter $metricType = \"Jitter\"\n}\n\n@UNION_SQ <- @JITT_SQ{\n    union @LOSS_SQ, @LATENCY_SQ\n    aggregate value: any_not_null(value), group_by(vceLinkName)\n}\n\n<- @UNION_SQ{}"
+ },
+ {
+  "id": "stage-4ouskp8y",
+  "input": [
+   {
+    "inputName": "SDWAN/Prometheus Metrics",
+    "inputRole": "Data",
+    "datasetId": "41000001",
+    "datasetPath": null,
+    "stageId": null
+   },
+   {
+    "inputName": "EdgeDevices",
+    "inputRole": "Data",
+    "datasetId": "41000002",
+    "datasetPath": null,
+    "stageId": null
+   }
+  ],
+  "params": null,
+  "layout": {
+   "cardLinks": [],
+   "dataLinks": [],
+   "dataTableViewState": {
+    "autoExpandColumnWidth": false,
+    "cellValuePresentation": [],
+    "columnOrderOverride": [],
+    "columnVisibility": [],
+    "columnWidths": [],
+    "defaultColumnWidth": 70,
+    "disableFixedLeftColumns": false,
+    "minColumnWidth": 60,
+    "preserveCellAndRowSelection": true,
+    "rowHeights": [],
+    "selection": {
+     "cells": {},
+     "columnSelectSequence": [],
+     "columns": {},
+     "highlightState": {},
+     "rows": {},
+     "selectionType": "table"
+    },
+    "tableWidth": 1636,
+    "viewType": "Auto"
+   },
+   "disableOutput": false,
+   "hasCustomTimeOverride": false,
+   "index": 7,
+   "inputList": [
+    {
+     "datasetId": "41000001",
+     "id": "query-input-ysebi00z",
+     "inputName": "SDWAN/Prometheus Metrics",
+     "inputRole": "Data",
+     "isUserInput": true
+    },
+    {
+     "datasetId": "41000002",
+     "id": "query-input-fohxtuje",
+     "inputName": "EdgeDevices",
+     "inputRole": "Data",
+     "isUserInput": true
+    }
+   ],
+   "isInternal": false,
+   "label": "Path Latency RX",
+   "managers": [
+    {
+     "id": "nvvlbywq",
+     "isDisabled": false,
+     "type": "Vis",
+     "vegaVis": {
+      "colorConfig": {
+       "config": {
+        "colorMapping": [
+         {
+          "color": "",
+          "key": ""
+         }
+        ]
+       }
+      },
+      "legend": {
+       "type": "list",
+       "visible": true
+      },
+      "lineConfig": {
+       "areaFillType": "TranslucentFill"
+      },
+      "type": "LineChart",
+      "x": "valid_from",
+      "xConfig": {
+       "valueFormat": {
+        "notation": "compact"
+       }
+      },
+      "y": [
+       "value"
+      ],
+      "yConfig": {
+       "show": true,
+       "valueFormat": {
+        "options": {
+         "notation": "compact"
+        }
+       }
+      }
+     }
+    }
+   ],
+   "queryPresentation": {
+    "initialRollupFilter": {
+     "mode": "Last"
+    },
+    "rollup": {}
+   },
+   "serializable": true,
+   "stageTimeRange": {
+    "display": "Past 4 hours",
+    "endTime": null,
+    "millisFromCurrentTime": 14400000,
+    "originalDisplay": "Past 4 hours",
+    "startTime": null,
+    "timeRangeInfo": {
+     "key": "PRESETS",
+     "name": "Presets",
+     "presetType": "PAST_4_HOURS"
+    }
+   },
+   "steps": [
+    {
+     "customName": "Input",
+     "customSummary": "SDWAN/Prometheus Metrics",
+     "id": "step-cxlna36q",
+     "index": 0,
+     "isPinned": false,
+     "opal": [],
+     "type": "InputStep"
+    },
+    {
+     "customSummary": "",
+     "id": "step-br72ayz8",
+     "index": 1,
+     "isPinned": false,
+     "opal": [
+      "filter string(labels.edge_name) = $EdgeName",
+      "  or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\")",
+      "filter is_null($pathPeerName) or (contains(string(labels.vcePathPeerName), split_part($pathPeerName,\"-\",0)))",
+      "  ",
+      "@A <- @ {",
+      "    align 5m, frame(back: 3d), CriticalViolation:(avg(m(\"vcePathRxAveLatency\")) + (3 * stddev(m(\"vcePathRxAveLatency\"))))",
+      "    make_col expression:\"Thresh\"",
+      "    aggregate std_dev:avg(CriticalViolation), group_by(expr:expression)",
+      "}",
+      "@B <- @ {",
+      "    align latency:avg(m(\"vcePathRxAveLatency\"))",
+      "    make_col expression:\"latency\"",
+      "        ,hub:if(not is_null(split_part($pathPeerName,\"-\",0)), concat_strings(\" -> \", split_part($pathPeerName,\"-\",0)), \"\")",
+      "    aggregate latency:avg(latency), group_by(expr:expression, edge:concat_strings(string(labels.edge_name), hub))",
+      "}",
+      "@A_B <- @A {",
+      "    union @B",
+      "    aggregate ",
+      "        value:any_not_null(case(expr=\"Thresh\", std_dev, expr=\"latency\", latency))",
+      "        ,group_by(case(expr=\"Thresh\", \"Dynamic (3rd stddev - 4day rolling) Threshold\", expr=\"latency\", edge))",
+      "}",
+      "<- @A_B {}"
+     ],
+     "type": "unknown"
+    }
+   ],
+   "type": "table",
+   "viewModel": {
+    "aiQueryGenerationMode": false,
+    "builderOpalTab": "OPAL",
+    "inspectRailCollapsed": true,
+    "inspectRailPinned": false,
+    "inspectRailWidth": 640,
+    "railCollapseState": {
+     "inputsOutputs": false,
+     "minimap": false,
+     "note": true,
+     "script": true
+    },
+    "showTimeRuler": true,
+    "stageOutputHeight": 33.29238329238329,
+    "stageTab": "vis",
+    "thumbnailId": "2drb0puj"
+   }
+  },
+  "pipeline": "filter string(labels.edge_name) = $EdgeName\n  or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\")\nfilter is_null($pathPeerName) or (contains(string(labels.vcePathPeerName), split_part($pathPeerName,\"-\",0)))\n  \n@A <- @ {\n    align 5m, frame(back: 3d), CriticalViolation:(avg(m(\"vcePathRxAveLatency\")) + (3 * stddev(m(\"vcePathRxAveLatency\"))))\n    make_col expression:\"Thresh\"\n    aggregate std_dev:avg(CriticalViolation), group_by(expr:expression)\n}\n@B <- @ {\n    align latency:avg(m(\"vcePathRxAveLatency\"))\n    make_col expression:\"latency\"\n        ,hub:if(not is_null(split_part($pathPeerName,\"-\",0)), concat_strings(\" -> \", split_part($pathPeerName,\"-\",0)), \"\")\n    aggregate latency:avg(latency), group_by(expr:expression, edge:concat_strings(string(labels.edge_name), hub))\n}\n@A_B <- @A {\n    union @B\n    aggregate \n        value:any_not_null(case(expr=\"Thresh\", std_dev, expr=\"latency\", latency))\n        ,group_by(case(expr=\"Thresh\", \"Dynamic (3rd stddev - 4day rolling) Threshold\", expr=\"latency\", edge))\n}\n<- @A_B {}"
+ },
+ {
+  "id": "stage-iygymhis",
+  "input": [
+   {
+    "inputName": "SDWAN/Prometheus Metrics",
+    "inputRole": "Data",
+    "datasetId": "41000001",
+    "datasetPath": null,
+    "stageId": null
+   },
+   {
+    "inputName": "EdgeDevices",
+    "inputRole": "Data",
+    "datasetId": "41000002",
+    "datasetPath": null,
+    "stageId": null
+   }
+  ],
+  "params": null,
+  "layout": {
+   "cardLinks": [],
+   "dataLinks": [],
+   "dataTableViewState": {
+    "autoExpandColumnWidth": false,
+    "cellValuePresentation": [],
+    "columnOrderOverride": [],
+    "columnVisibility": [],
+    "columnWidths": [],
+    "defaultColumnWidth": 70,
+    "disableFixedLeftColumns": false,
+    "minColumnWidth": 60,
+    "preserveCellAndRowSelection": true,
+    "rowHeights": [],
+    "selection": {
+     "cells": {},
+     "columnSelectSequence": [],
+     "columns": {},
+     "highlightState": {},
+     "rows": {},
+     "selectionType": "table"
+    },
+    "tableWidth": 1636,
+    "viewType": "Auto"
+   },
+   "disableOutput": false,
+   "hasCustomTimeOverride": false,
+   "index": 8,
+   "inputList": [
+    {
+     "datasetId": "41000001",
+     "id": "query-input-ysebi00z",
+     "inputName": "SDWAN/Prometheus Metrics",
+     "inputRole": "Data",
+     "isUserInput": true
+    },
+    {
+     "datasetId": "41000002",
+     "id": "query-input-fohxtuje",
+     "inputName": "EdgeDevices",
+     "inputRole": "Data",
+     "isUserInput": true
+    }
+   ],
+   "isInternal": false,
+   "label": "Path Latency TX",
+   "managers": [
+    {
+     "id": "9vtxqt1y",
+     "isDisabled": false,
+     "type": "Vis",
+     "vegaVis": {
+      "colorConfig": {
+       "config": {
+        "colorMapping": [
+         {
+          "color": "",
+          "key": ""
+         }
+        ]
+       }
+      },
+      "legend": {
+       "type": "list",
+       "visible": true
+      },
+      "lineConfig": {
+       "areaFillType": "TranslucentFill"
+      },
+      "type": "LineChart",
+      "x": "valid_from",
+      "xConfig": {
+       "valueFormat": {
+        "notation": "compact"
+       }
+      },
+      "y": [
+       "value"
+      ],
+      "yConfig": {
+       "show": true,
+       "valueFormat": {
+        "options": {
+         "notation": "compact"
+        }
+       }
+      }
+     }
+    }
+   ],
+   "queryPresentation": {
+    "initialRollupFilter": {
+     "mode": "Last"
+    },
+    "rollup": {}
+   },
+   "serializable": true,
+   "stageTimeRange": {
+    "display": "Past 4 hours",
+    "endTime": null,
+    "millisFromCurrentTime": 14400000,
+    "originalDisplay": "Past 4 hours",
+    "startTime": null,
+    "timeRangeInfo": {
+     "key": "PRESETS",
+     "name": "Presets",
+     "presetType": "PAST_4_HOURS"
+    }
+   },
+   "steps": [
+    {
+     "customName": "Input",
+     "customSummary": "SDWAN/Prometheus Metrics",
+     "id": "step-ns5te5u7",
+     "index": 0,
+     "isPinned": false,
+     "opal": [],
+     "type": "InputStep"
+    },
+    {
+     "customSummary": "",
+     "id": "step-v9ynm82y",
+     "index": 1,
+     "isPinned": false,
+     "opal": [
+      "filter string(labels.edge_name) = $EdgeName",
+      "  or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\")",
+      "filter is_null($pathPeerName) or (contains(string(labels.vcePathPeerName), split_part($pathPeerName,\"-\",0)))",
+      "  ",
+      "@A <- @ {",
+      "    align 5m, frame(back: 3d), CriticalViolation:(avg(m(\"vcePathTxAveLatency\")) + (3 * stddev(m(\"vcePathTxAveLatency\"))))",
+      "    make_col expression:\"Thresh\"",
+      "    aggregate std_dev:avg(CriticalViolation), group_by(expr:expression)",
+      "}",
+      "@B <- @ {",
+      "    align latency:avg(m(\"vcePathTxAveLatency\"))",
+      "    make_col expression:\"latency\"",
+      "        ,hub:if(not is_null(split_part($pathPeerName,\"-\",0)), concat_strings(\" -> \", split_part($pathPeerName,\"-\",0)), \"\")",
+      "    aggregate latency:avg(latency), group_by(expr:expression, edge:concat_strings(string(labels.edge_name), hub))",
+      "}",
+      "@A_B <- @A {",
+      "    union @B",
+      "    aggregate ",
+      "        value:any_not_null(case(expr=\"Thresh\", std_dev, expr=\"latency\", latency))",
+      "        ,group_by(case(expr=\"Thresh\", \"Dynamic (3rd stddev - 4day rolling) Threshold\", expr=\"latency\", edge))",
+      "}",
+      "<- @A_B {}"
+     ],
+     "type": "unknown"
+    }
+   ],
+   "type": "table",
+   "viewModel": {
+    "aiQueryGenerationMode": false,
+    "builderOpalTab": "OPAL",
+    "inspectRailCollapsed": true,
+    "inspectRailPinned": false,
+    "inspectRailWidth": 640,
+    "railCollapseState": {
+     "inputsOutputs": false,
+     "minimap": false,
+     "note": true,
+     "script": true
+    },
+    "showTimeRuler": true,
+    "stageOutputHeight": 33.29238329238329,
+    "stageTab": "vis",
+    "thumbnailId": "2drb0puj"
+   }
+  },
+  "pipeline": "filter string(labels.edge_name) = $EdgeName\n  or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\")\nfilter is_null($pathPeerName) or (contains(string(labels.vcePathPeerName), split_part($pathPeerName,\"-\",0)))\n  \n@A <- @ {\n    align 5m, frame(back: 3d), CriticalViolation:(avg(m(\"vcePathTxAveLatency\")) + (3 * stddev(m(\"vcePathTxAveLatency\"))))\n    make_col expression:\"Thresh\"\n    aggregate std_dev:avg(CriticalViolation), group_by(expr:expression)\n}\n@B <- @ {\n    align latency:avg(m(\"vcePathTxAveLatency\"))\n    make_col expression:\"latency\"\n        ,hub:if(not is_null(split_part($pathPeerName,\"-\",0)), concat_strings(\" -> \", split_part($pathPeerName,\"-\",0)), \"\")\n    aggregate latency:avg(latency), group_by(expr:expression, edge:concat_strings(string(labels.edge_name), hub))\n}\n@A_B <- @A {\n    union @B\n    aggregate \n        value:any_not_null(case(expr=\"Thresh\", std_dev, expr=\"latency\", latency))\n        ,group_by(case(expr=\"Thresh\", \"Dynamic (3rd stddev - 4day rolling) Threshold\", expr=\"latency\", edge))\n}\n<- @A_B {}"
+ },
+ {
+  "id": "stage-zvjgd1gb",
+  "input": [
+   {
+    "inputName": "SDWAN/Prometheus Metrics",
+    "inputRole": "Data",
+    "datasetId": "41000001",
+    "datasetPath": null,
+    "stageId": null
+   },
+   {
+    "inputName": "peernames",
+    "inputRole": "Data",
+    "datasetId": null,
+    "datasetPath": null,
+    "stageId": "stage-shq0dw1w"
+   }
+  ],
+  "params": null,
+  "layout": {
+   "cardLinks": [],
+   "dataLinks": [],
+   "dataTableViewState": {
+    "autoExpandColumnWidth": false,
+    "cellValuePresentation": [],
+    "columnOrderOverride": [],
+    "columnVisibility": [],
+    "columnWidths": [],
+    "defaultColumnWidth": 70,
+    "disableFixedLeftColumns": false,
+    "minColumnWidth": 60,
+    "preserveCellAndRowSelection": true,
+    "rowHeights": [],
+    "selection": {
+     "cells": {},
+     "columnSelectSequence": [],
+     "columns": {},
+     "highlightState": {},
+     "rows": {},
+     "selectionType": "table"
+    },
+    "tableWidth": 1636,
+    "viewType": "Auto"
+   },
+   "disableOutput": false,
+   "hasCustomTimeOverride": false,
+   "index": 9,
+   "inputList": [
+    {
+     "datasetId": "41000001",
+     "id": "query-input-ysebi00z",
+     "inputName": "SDWAN/Prometheus Metrics",
+     "inputRole": "Data",
+     "isUserInput": true
+    },
+    {
+     "id": "query-input-hvg253ay",
+     "inputName": "peernames",
+     "inputRole": "Data",
+     "isUserInput": true,
+     "stageId": "stage-shq0dw1w"
+    }
+   ],
+   "isInternal": false,
+   "label": "RX",
+   "managers": [
+    {
+     "id": "zymoseyw",
+     "isDisabled": false,
+     "type": "Vis",
+     "vegaVis": {
+      "colorConfig": {
+       "config": {
+        "colorMapping": [
+         {
+          "color": "",
+          "key": ""
+         }
+        ]
+       }
+      },
+      "legend": {
+       "type": "list",
+       "visible": true
+      },
+      "lineConfig": {
+       "areaFillType": "TranslucentFill"
+      },
+      "type": "LineChart",
+      "x": "valid_from",
+      "xConfig": {
+       "valueFormat": {
+        "notation": "compact"
+       }
+      },
+      "y": [
+       "value"
+      ],
+      "yConfig": {
+       "show": true,
+       "valueFormat": {
+        "options": {
+         "notation": "compact"
+        }
+       }
+      }
+     }
+    }
+   ],
+   "queryPresentation": {
+    "initialRollupFilter": {
+     "mode": "Last"
+    },
+    "rollup": {}
+   },
+   "serializable": true,
+   "stageTimeRange": {
+    "display": "Past 4 hours",
+    "endTime": null,
+    "millisFromCurrentTime": 14400000,
+    "originalDisplay": "Past 4 hours",
+    "startTime": null,
+    "timeRangeInfo": {
+     "key": "PRESETS",
+     "name": "Presets",
+     "presetType": "PAST_4_HOURS"
+    }
+   },
+   "steps": [
+    {
+     "customName": "Input",
+     "customSummary": "SDWAN/Prometheus Metrics",
+     "id": "step-ik2fbcxq",
+     "index": 0,
+     "isPinned": false,
+     "opal": [],
+     "type": "InputStep"
+    },
+    {
+     "customSummary": "",
+     "id": "step-dblu0eao",
+     "index": 1,
+     "isPinned": false,
+     "opal": [
+      "@LOSS_SQ <- @\"SDWAN/Prometheus Metrics\"{",
+      "    join ",
+      "        on(string(labels.vcePathGwAddr)=string(@peernames.vceLinkLocalIp))",
+      "        ,peerName:string(@peernames.peerName)",
+      "    filter (string(labels.edge_name) = $EdgeName",
+      "                or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\"))",
+      "           and (string(peerName) = $pathPeerName or is_null($pathPeerName)) ",
+      "    ",
+      "    make_col logicalId:string(labels.logical_id)",
+      "    ",
+      "    follow logicalId=@\"SDWAN/Prometheus Metrics\".labels.logical_id",
+      "        ",
+      "    align 5m, ",
+      "      value: ((avg(m(\"vceLinkRxLostPktGauge\"))/avg(m(\"vceLinkTotRxPkts\")))*100)",
+      "    ",
+      "    make_col vceLinkName:string(labels.vceLinkName)",
+      "    ",
+      "    aggregate value:sum(value), group_by(vceLinkName)",
+      "    ",
+      "    filter $metricType = \"Loss\"",
+      "}",
+      "",
+      "@LATENCY_SQ <- @\"SDWAN/Prometheus Metrics\"{",
+      "    join ",
+      "        on(string(labels.vcePathGwAddr)=string(@peernames.vceLinkLocalIp))",
+      "        ,peerName:string(@peernames.peerName)",
+      "    filter (string(labels.edge_name) = $EdgeName",
+      "                or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\"))",
+      "           and (string(peerName) = $pathPeerName or is_null($pathPeerName)) ",
+      "    ",
+      "    make_col logicalId:string(labels.logical_id)",
+      "    ",
+      "    follow logicalId=@\"SDWAN/Prometheus Metrics\".labels.logical_id",
+      "    ",
+      "    align 5m, ",
+      "      value: avg(m(\"vceLinkRxLatencyGauge\"))",
+      "    ",
+      "    make_col vceLinkName:string(labels.vceLinkName)",
+      "    ",
+      "    aggregate value:sum(value), group_by(vceLinkName)",
+      "",
+      "    filter $metricType = \"Latency\" or is_null($metricType)",
+      "}",
+      "",
+      "@JITT_SQ <- @\"SDWAN/Prometheus Metrics\"{",
+      "    join ",
+      "        on(string(labels.vcePathGwAddr)=string(@peernames.vceLinkLocalIp))",
+      "        ,peerName:string(@peernames.peerName)",
+      "    filter (string(labels.edge_name) = $EdgeName",
+      "                or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\"))",
+      "           and (string(peerName) = $pathPeerName or is_null($pathPeerName)) ",
+      "    ",
+      "    make_col logicalId:string(labels.logical_id)",
+      "    ",
+      "    follow logicalId=@\"SDWAN/Prometheus Metrics\".labels.logical_id",
+      "        ",
+      "    align 5m,",
+      "      value: avg(m(\"vceLinkRxJitterGauge\"))",
+      "        ",
+      "    make_col vceLinkName:string(labels.vceLinkName)",
+      "    ",
+      "    aggregate value:sum(value), group_by(vceLinkName)",
+      "    ",
+      "    filter $metricType = \"Jitter\"",
+      "}",
+      "",
+      "@UNION_SQ <- @JITT_SQ{",
+      "    union @LOSS_SQ, @LATENCY_SQ",
+      "    aggregate value: any_not_null(value), group_by(vceLinkName)",
+      "}",
+      "",
+      "<- @UNION_SQ{}"
+     ],
+     "type": "unknown"
+    }
+   ],
+   "type": "table",
+   "viewModel": {
+    "aiQueryGenerationMode": false,
+    "builderOpalTab": "OPAL",
+    "inspectRailCollapsed": true,
+    "inspectRailPinned": false,
+    "inspectRailWidth": 640,
+    "railCollapseState": {
+     "inputsOutputs": false,
+     "minimap": false,
+     "note": true,
+     "script": true
+    },
+    "showTimeRuler": true,
+    "stageOutputHeight": 33.53808353808354,
+    "stageTab": "vis",
+    "thumbnailId": "bozql00v"
+   }
+  },
+  "pipeline": "@LOSS_SQ <- @\"SDWAN/Prometheus Metrics\"{\n    join \n        on(string(labels.vcePathGwAddr)=string(@peernames.vceLinkLocalIp))\n        ,peerName:string(@peernames.peerName)\n    filter (string(labels.edge_name) = $EdgeName\n                or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\"))\n           and (string(peerName) = $pathPeerName or is_null($pathPeerName)) \n    \n    make_col logicalId:string(labels.logical_id)\n    \n    follow logicalId=@\"SDWAN/Prometheus Metrics\".labels.logical_id\n        \n    align 5m, \n      value: ((avg(m(\"vceLinkRxLostPktGauge\"))/avg(m(\"vceLinkTotRxPkts\")))*100)\n    \n    make_col vceLinkName:string(labels.vceLinkName)\n    \n    aggregate value:sum(value), group_by(vceLinkName)\n    \n    filter $metricType = \"Loss\"\n}\n\n@LATENCY_SQ <- @\"SDWAN/Prometheus Metrics\"{\n    join \n        on(string(labels.vcePathGwAddr)=string(@peernames.vceLinkLocalIp))\n        ,peerName:string(@peernames.peerName)\n    filter (string(labels.edge_name) = $EdgeName\n                or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\"))\n           and (string(peerName) = $pathPeerName or is_null($pathPeerName)) \n    \n    make_col logicalId:string(labels.logical_id)\n    \n    follow logicalId=@\"SDWAN/Prometheus Metrics\".labels.logical_id\n    \n    align 5m, \n      value: avg(m(\"vceLinkRxLatencyGauge\"))\n    \n    make_col vceLinkName:string(labels.vceLinkName)\n    \n    aggregate value:sum(value), group_by(vceLinkName)\n\n    filter $metricType = \"Latency\" or is_null($metricType)\n}\n\n@JITT_SQ <- @\"SDWAN/Prometheus Metrics\"{\n    join \n        on(string(labels.vcePathGwAddr)=string(@peernames.vceLinkLocalIp))\n        ,peerName:string(@peernames.peerName)\n    filter (string(labels.edge_name) = $EdgeName\n                or (is_null($EdgeName) and string(labels.edge_name) = \"SITE002-0001MDF-SD01\"))\n           and (string(peerName) = $pathPeerName or is_null($pathPeerName)) \n    \n    make_col logicalId:string(labels.logical_id)\n    \n    follow logicalId=@\"SDWAN/Prometheus Metrics\".labels.logical_id\n        \n    align 5m,\n      value: avg(m(\"vceLinkRxJitterGauge\"))\n        \n    make_col vceLinkName:string(labels.vceLinkName)\n    \n    aggregate value:sum(value), group_by(vceLinkName)\n    \n    filter $metricType = \"Jitter\"\n}\n\n@UNION_SQ <- @JITT_SQ{\n    union @LOSS_SQ, @LATENCY_SQ\n    aggregate value: any_not_null(value), group_by(vceLinkName)\n}\n\n<- @UNION_SQ{}"
+ },
+ {
+  "id": "stage-c637koce",
+  "input": [
+   {
+    "inputName": "Syslog/Edge Logs",
+    "inputRole": "Data",
+    "datasetId": "41000077",
+    "datasetPath": null,
+    "stageId": null
+   }
+  ],
+  "params": null,
+  "layout": {
+   "cardLinks": [],
+   "dataLinks": [],
+   "dataTableViewState": {
+    "autoExpandColumnWidth": false,
+    "cellValuePresentation": [],
+    "columnOrderOverride": [],
+    "columnVisibility": [],
+    "columnWidths": [],
+    "defaultColumnWidth": 70,
+    "disableFixedLeftColumns": false,
+    "minColumnWidth": 60,
+    "preserveCellAndRowSelection": true,
+    "rowHeights": [],
+    "selection": {
+     "cells": {},
+     "columnSelectSequence": [],
+     "columns": {},
+     "highlightState": {},
+     "rows": {},
+     "selectionType": "table"
+    },
+    "tableWidth": 1636,
+    "viewType": "Auto"
+   },
+   "disableOutput": false,
+   "hasCustomTimeOverride": false,
+   "index": 10,
+   "inputList": [
+    {
+     "datasetId": "41000077",
+     "id": "query-input-hgnsfhdu",
+     "inputName": "Syslog/Edge Logs",
+     "inputRole": "Data",
+     "isUserInput": true
+    }
+   ],
+   "isInternal": false,
+   "label": "Edge Logs",
+   "managers": [],
+   "queryPresentation": {
+    "initialRollupFilter": {
+     "mode": "Last"
+    },
+    "rollup": {}
+   },
+   "serializable": true,
+   "stageTimeRange": {
+    "display": "Past 4 hours",
+    "endTime": null,
+    "millisFromCurrentTime": 14400000,
+    "originalDisplay": "Past 4 hours",
+    "startTime": null,
+    "timeRangeInfo": {
+     "key": "PRESETS",
+     "name": "Presets",
+     "presetType": "PAST_4_HOURS"
+    }
+   },
+   "steps": [
+    {
+     "customName": "Input",
+     "customSummary": "Syslog/Edge Logs",
+     "id": "step-woqd1oim",
+     "index": 0,
+     "isPinned": false,
+     "opal": [],
+     "type": "InputStep"
+    },
+    {
+     "customSummary": "",
+     "id": "step-bowfnjki",
+     "index": 1,
+     "isPinned": false,
+     "opal": [
+      "filter string(edgename) = $EdgeName",
+      "    or (is_null($EdgeName) and string(edgename) = \"SITE002-0001MDF-SD01\")"
+     ],
+     "type": "unknown"
+    }
+   ],
+   "type": "table",
+   "viewModel": {
+    "aiQueryGenerationMode": false,
+    "builderOpalTab": "OPAL",
+    "inspectRailCollapsed": true,
+    "inspectRailPinned": false,
+    "inspectRailWidth": 640,
+    "railCollapseState": {
+     "inputsOutputs": false,
+     "minimap": false,
+     "note": true,
+     "script": true
+    },
+    "showTimeRuler": true,
+    "stageTab": "table",
+    "thumbnailId": "j861okku"
+   }
+  },
+  "pipeline": "filter string(edgename) = $EdgeName\n    or (is_null($EdgeName) and string(edgename) = \"SITE002-0001MDF-SD01\")"
+ }
+]

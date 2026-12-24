@@ -1,0 +1,194 @@
+<!-- Illustrative template — customize thresholds, groups, and filters for your environment. -->
+
+# platform-cross-domain-correlation: what happened at this place, in which order, and why?
+
+The main correlation skill. Use it when the user asks why something is slow or failing at a place. It connects SD-WAN, ControlUp, Citrix users, MS Teams, Wireless and monitor alarms by **place** (`site_code`) and **time**, compares each value with its normal, and returns one evidence record.
+
+Input: a place and, if known, a time.
+
+- Place: a `site_code`, an edge name (first 7 characters), an address, a city or a region.
+- Time: the incident time `T`, or a window. With no time, use the last 6 hours. With `T`, use `T` minus 2 hours to `T` plus 1 hour.
+
+Replace `<SITE_CODE>` and `<WINDOW>` in the queries. Use `<WINDOW>` as the time range unless a step says otherwise.
+
+## Step 1: Find the place (1 hour)
+
+Dataset ${datasets.sdwan_sites.name} (${datasets.sdwan_sites.id}). For an address or a city:
+
+```opal
+filter contains(lower(full_address), lower("<TEXT>")) or lower(city) = lower("<TEXT>") or site_code = upper("<TEXT>")
+statsby versions:count(), group_by(site_code, site_name, tier, region, city, state)
+```
+
+For a region, use `filter region = "<REGION>"` and run `platform-proactive-correlation` for it. If more than one site matches, list them and ask the user to choose.
+
+## Step 2: Check the cadence
+
+Run steps 1 to 3 of `platform-cadence-awareness` for the site. Keep its status for each source. In all next steps, judge only the part of each source that is complete.
+
+## Step 3: WAN layer
+
+Link QoE in 5-minute buckets, every bucket (also the green ones, which you need to see a recovery), dataset ${datasets.sdwan_link_score.name} (${datasets.sdwan_link_score.id}):
+
+```opal
+make_col edge_name:string(labels["edge_name"]), link_name:string(labels["vceLinkName"])
+filter substring(replace_regex(edge_name, /^staged_([0-9]+_)?/i, ""), 0, 7) = "<SITE_CODE>"
+make_col link_qoe:(VoiceScore + VideoScore + TransactionalScore) / 3.0, minute:format_time(timestamp, "YYYY-MM-DD HH24:MI")
+make_col bucket:concat_strings(substring(minute, 0, 15), if(int64(substring(minute, 15, 1)) < 5, "0", "5"))
+statsby link_qoe:avg(link_qoe), group_by(bucket, link_name)
+sort asc(bucket)
+limit 1000
+```
+
+A bucket with no row means "no data", not green.
+
+Link state changes, each with its time, dataset ${datasets.sdwan_metrics.name} (${datasets.sdwan_metrics.id}):
+
+```opal
+filter metric = "vceLinkState" and value = 1
+make_col edge_name:string(labels["edge_name"]), link_name:string(labels["vceLinkName"]), link_state:string(labels["vceLinkState"])
+filter substring(replace_regex(edge_name, /^staged_([0-9]+_)?/i, ""), 0, 7) = "<SITE_CODE>"
+make_col prev_state:window(lag(link_state, 1), group_by(edge_name, link_name), order_by(timestamp))
+filter is_null(prev_state) or prev_state != link_state
+pick_col timestamp, edge_name, link_name, prev_state, link_state
+sort asc(timestamp)
+limit 300
+```
+
+The first row of each link is its state at the window start; each next row is a change.
+
+Latency, jitter and loss in 15-minute buckets, dataset ${datasets.sdwan_link_metrics.name} (${datasets.sdwan_link_metrics.id}). Loss is a percent of the packets (`vceLinkTxLostPct`, `vceLinkRxLostPct`), latency and jitter are in ms:
+
+```opal
+make_col edge_name:string(labels["edge_name"]), link_name:string(labels["vceLinkName"])
+filter substring(replace_regex(edge_name, /^staged_([0-9]+_)?/i, ""), 0, 7) = "<SITE_CODE>"
+make_col minute:format_time(timestamp, "YYYY-MM-DD HH24:MI")
+make_col bucket:concat_strings(substring(minute, 0, 14), if(int64(substring(minute, 14, 2)) < 15, "00", if(int64(substring(minute, 14, 2)) < 30, "15", if(int64(substring(minute, 14, 2)) < 45, "30", "45"))))
+statsby value:avg(value), group_by(bucket, link_name, metric)
+sort asc(bucket)
+limit 1000
+```
+
+The **link's own** normal for the same metrics, time range 168 hours, same dataset. It leaves out the window:
+
+```opal
+make_col edge_name:string(labels["edge_name"]), link_name:string(labels["vceLinkName"])
+filter substring(replace_regex(edge_name, /^staged_([0-9]+_)?/i, ""), 0, 7) = "<SITE_CODE>"
+filter timestamp <= query_end_time() - <WINDOW>
+statsby normal_avg:avg(value), first_sample:min(timestamp), samples:count(), group_by(link_name, metric)
+make_col days_of_normal:float64(query_end_time() - <WINDOW> - first_sample) / 86400000000000
+pick_col link_name, metric, normal_avg, days_of_normal, samples
+```
+
+A bucket **deviates** when it is at least 1.5 times the normal and also at least 20 ms (latency), 10 ms (jitter) or 1 percentage point (loss) higher. A link always at 120 ms is not degraded at 120 ms. Give `days_of_normal`; below 2 days, confidence is low.
+
+## Step 4: Device events before the first symptom (precursors)
+
+SNMP reachability changes, each with its time, dataset ${datasets.sdwan_metrics.name} (${datasets.sdwan_metrics.id}):
+
+```opal
+filter metric = "up" and string(labels["job"]) = "snmp_exporter"
+make_col edge_name:string(labels["edge_name"])
+filter substring(replace_regex(edge_name, /^staged_([0-9]+_)?/i, ""), 0, 7) = "<SITE_CODE>"
+make_col prev_up:window(lag(value, 1), group_by(edge_name), order_by(timestamp))
+filter is_null(prev_up) or prev_up != value
+pick_col timestamp, edge_name, prev_up, value
+sort asc(timestamp)
+limit 300
+```
+
+A row with `value` 0 starts a run of failures, and the next row with `value` 1 ends it. Only a run of 3 or more samples after an earlier success is "edge unreachable".
+
+CPU and memory at 80 % or more, with times, same dataset:
+
+```opal
+filter metric = "vceCpuLoadPct5min" or metric = "vceMemUsedPct"
+make_col edge_name:string(labels["edge_name"])
+filter substring(replace_regex(edge_name, /^staged_([0-9]+_)?/i, ""), 0, 7) = "<SITE_CODE>"
+filter value >= 80
+pick_col timestamp, edge_name, metric, value
+sort asc(timestamp)
+limit 300
+```
+
+Edge restarts, dataset ${datasets.sdwan_edge_devices.name} (${datasets.sdwan_edge_devices.id}), time range 24 hours:
+
+```opal
+filter starts_with(Name, "<SITE_CODE>-")
+statsby versions:count(), group_by(Name, edgeState, systemUpSince)
+```
+
+More than one `systemUpSince` value for an edge means a restart at the newest `systemUpSince` time (exact, but it can show up to 15 minutes late).
+
+## Step 5: User and application layer (1-hour buckets)
+
+MS Teams, dataset ${datasets.ms_teams_call_records.name} (${datasets.ms_teams_call_records.id}):
+
+```opal
+make_col r:window(row_number(), group_by(call_id), order_by(desc(_c_bucket)))
+filter r = 1
+drop_col r
+filter caller_site_coded = "<SITE_CODE>" or callee_site_coded = "<SITE_CODE>"
+make_col bucket:format_time(call_start, "YYYY-MM-DD HH24"), poor:if(rtt_breaches > 0 or packet_loss_breaches > 0 or jitter_breaches > 0, 1, 0)
+statsby calls:count(), poor_calls:sum(poor), group_by(bucket)
+sort asc(bucket)
+```
+
+ControlUp, dataset ${datasets.controlup_test_net_ping.name} (${datasets.controlup_test_net_ping.id}), then ${datasets.controlup_test_net_http.name} (${datasets.controlup_test_net_http.id}) and ${datasets.controlup_test_ms_teams.name} (${datasets.controlup_test_ms_teams.id}), each with ${datasets.controlup_hive.name} (${datasets.controlup_hive.id}) as input `hive`:
+
+```opal
+join on(hive_id = @hive.hive_id and hive_type = @hive.hive_type), site_code:@hive.site_code
+filter site_code = "<SITE_CODE>"
+make_col bucket:format_time(test_time, "YYYY-MM-DD HH24")
+statsby tests:count(), failed:sum(if(status = "failure", 1, 0)), avg_latency_ms:avg(latency_ms), avg_loss_pct:avg(packet_loss_pct), group_by(bucket)
+sort asc(bucket)
+```
+
+Wireless, dataset ${datasets.wireless_site_health.name} (${datasets.wireless_site_health.id}):
+
+```opal
+filter site_code = "<SITE_CODE>"
+make_col bucket:format_time(poll_time, "YYYY-MM-DD HH24")
+statsby polls:count(), client_health_pct:avg(client_health_pct), ap_health_pct:avg(ap_device_health_pct), p1:max(p1_issue_count), p2:max(p2_issue_count), group_by(bucket)
+sort asc(bucket)
+```
+
+Citrix users: step 8 of `platform-site-health` for `<WINDOW>`, without `limit`.
+
+Monitor alarms, dataset ${datasets.monitor_alarms.name} (${datasets.monitor_alarms.id}), time range 168 hours:
+
+```opal
+filter contains(string(CapturedValues), "<SITE_CODE>")
+statsby alarms:count(), first_start:min(Start), last_start:max(Start), active:sum(if(Active, 1, 0)), group_by(MonitorName, Severity)
+```
+
+DNS (whole tenant, no site): run step 6 of `platform-incident-triage` for `<WINDOW>`. DNS is a cause only when many sites show the symptom at once.
+
+## Step 6: Correlate
+
+1. **Timeline:** put every finding of steps 3 to 5 on one UTC timeline. Use only complete data (step 2).
+2. **Degraded or down:** "down" is an unreachable edge, a `DISCONNECTED` link, or tests that all fail. "Degraded" (brownout) still works but is worse than its normal: link QoE yellow, a deviating gauge, more poor calls or failed tests than on other days, lower Wi-Fi health. Report both.
+3. **Which layer first:** a WAN finding that starts before, or within one sample interval of, the first user-layer symptom at the site: "the user symptoms probably follow the WAN degradation". User layer degraded and WAN normal: "not WAN: check the application or the Wi-Fi". Only Wi-Fi degraded, WAN and ControlUp normal: "probably local Wi-Fi".
+4. **Precursor:** look back 60 minutes before the first symptom for an edge restart, an unreachable edge (a run of 3 or more failures after a success, step 4), a link state change, or CPU or memory at 80 % or more. Give its time and the gap.
+5. **Recovery:** the first time where every finding is back to normal in **observed** data: 2 green link QoE buckets in a row, `stable` link state, `up` = 1, gauges within the deviation rule. Never use a missing bucket as a recovery. No data: write "no data after <time>"; leave `recovered_utc` empty. Without a recovery, write "not recovered by <time>".
+6. **Confidence:** high = 2 or more layers, a precursor and a clear order in time. Medium = 2 layers and an order in time. Low = 1 layer, or a source that is late or not complete.
+
+## Answer format
+
+1. **Summary:** what happened, where, when it started, whether it recovered, the probable cause and the confidence.
+2. **Timeline** (UTC and Pacific).
+3. **Evidence record** for downstream automation (AI SRE does not create the incident):
+
+```json
+{"record_type": "observe_correlation", "site_code": "<SITE_CODE>", "window_utc": ["<start>", "<end>"],
+ "status": "degraded | down | recovered | no_finding", "first_symptom_utc": "<time>", "recovered_utc": "<time or null>",
+ "probable_cause": "<text>", "confidence": "high | medium | low", "layers": ["wan", "teams", "controlup", "wireless", "dns"],
+ "precursors": [{"time_utc": "", "event": "", "dataset_id": ""}],
+ "evidence": [{"time_utc": "", "layer": "", "entity": "", "observation": "", "dataset_id": ""}],
+ "datasets_consulted": [{"name": "", "id": "", "time_range": "", "rows": 0}],
+ "correlation_dimensions": ["site_code", "<bucket size>"], "cadence_warnings": [], "not_checked": []}
+```
+
+4. The evidence contract of the glossary.
+
+${glossary}

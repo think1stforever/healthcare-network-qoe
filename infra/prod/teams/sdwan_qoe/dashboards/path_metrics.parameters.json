@@ -1,0 +1,54 @@
+[
+ {
+  "id": "pathPeerName",
+  "name": "Path Peer Name",
+  "defaultValue": {
+   "string": "SITE005-00RAD38-SD02"
+  },
+  "valueKind": {
+   "type": "STRING",
+   "keyForDatasetId": null,
+   "arrayItemType": null,
+   "tagName": null
+  }
+ },
+ {
+  "id": "Metric_Type",
+  "name": "Metric Type",
+  "defaultValue": {
+   "string": "Jitter"
+  },
+  "valueKind": {
+   "type": "STRING",
+   "keyForDatasetId": null,
+   "arrayItemType": null,
+   "tagName": null
+  }
+ },
+ {
+  "id": "metricType",
+  "name": "Metric Type",
+  "defaultValue": {
+   "string": "Latency"
+  },
+  "valueKind": {
+   "type": "STRING",
+   "keyForDatasetId": null,
+   "arrayItemType": null,
+   "tagName": null
+  }
+ },
+ {
+  "id": "EdgeName",
+  "name": "Edge",
+  "defaultValue": {
+   "string": "SITE002-0001MDF-SD01"
+  },
+  "valueKind": {
+   "type": "STRING",
+   "keyForDatasetId": null,
+   "arrayItemType": null,
+   "tagName": null
+  }
+ }
+]

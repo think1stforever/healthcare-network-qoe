@@ -1,0 +1,10 @@
+lookup on(site_code = @"Sites".site_code), region:@"Sites".region
+${input_prefilter}
+${prepare}
+make_col site_code:${site_code}
+make_col monitored:${monitored}
+timechart 30m, ${aggregates}, group_by(${group_by})
+make_col rule_key:"${key}", source:strcat("${family}:", sub_type), value:if(tests > 0, ${value}, float64_null()), unit:"${unit}",
+  min_samples:${min_samples}, min_history_buckets:${min_history_buckets}, ready_minutes:${ready_minutes}, floor:${floor},
+  baseline_factor:float64(${baseline_factor}), delta_pct:float64(${delta_pct}), lower_is_bad:${lower_is_bad}, group_key:${group_key}
+pick_col _c_valid_from, _c_valid_to, rule_key, source, sub_type, site_code, region, monitored, tests, failures, value, unit, min_samples, min_history_buckets, ready_minutes, floor, baseline_factor, delta_pct, lower_is_bad, group_key

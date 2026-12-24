@@ -1,0 +1,67 @@
+filter int64(DATASTREAM_ID) = ${datastream_id}
+// dev, stage and prod send to this datastream, each with its own ingest token;
+// only the prod token's rows feed the curated datasets.
+filter DATASTREAM_TOKEN_ID = "${prod_token_id}"
+
+make_col records_array: FIELDS."records"
+flatten_single records_array
+filter string(_c_records_array_value.record_type) = "controlup_scout"
+
+make_col
+  collected_at: parse_isotime(string(_c_records_array_value.collected_at)),
+  scout_id:     string(_c_records_array_value.scout_id),
+  scout_name:   string(_c_records_array_value.scout_name),
+  scout_type:   string(_c_records_array_value.scout_type),
+  sub_type:     string(_c_records_array_value.sub_type),
+  enabled:      bool(_c_records_array_value.enabled),
+  status:       string(_c_records_array_value.status),
+  status_reason: string(_c_records_array_value.status_reason),
+  approved:     bool(_c_records_array_value.approved),
+  hives:        array(_c_records_array_value.hives),
+  tags:         array(_c_records_array_value.tags),
+  source:       string(_c_records_array_value.source)
+
+make_col tags_text: array_to_string(tags, "\n")
+
+make_col
+  application_id:    get_regex(tags_text, /(^|\n)applicationID=([^\n]*)/, 2),
+  assignment_group:  get_regex(tags_text, /(^|\n)assignment_group=([^\n]*)/, 2),
+  incident_priority: get_regex(tags_text, /(^|\n)incident_priority=([^\n]*)/, 2)
+
+pick_col
+  BUNDLE_TIMESTAMP,
+  collected_at,
+  scout_id,
+  scout_name,
+  scout_type,
+  sub_type,
+  enabled,
+  status,
+  status_reason,
+  approved,
+  hives,
+  tags,
+  application_id,
+  assignment_group,
+  incident_priority,
+  source
+
+make_resource options(expiry:25h),
+  collected_at,
+  scout_name,
+  scout_type,
+  sub_type,
+  enabled,
+  status,
+  status_reason,
+  approved,
+  hives,
+  tags,
+  application_id,
+  assignment_group,
+  incident_priority,
+  source,
+  primary_key(scout_id)
+
+set_label scout_name
+add_key sub_type

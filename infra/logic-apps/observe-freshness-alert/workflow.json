@@ -1,0 +1,269 @@
+{
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "contentVersion": "1.0.0.0",
+    "actions": {
+      "Post_to_AlertDispatcher": {
+        "type": "Scope",
+        "runAfter": {},
+        "actions": {
+          "Detail_blocks": {
+            "type": "Compose",
+            "runAfter": {},
+            "inputs": "@if(and(not(equals(string(triggerBody()?['details']), triggerBody()?['details'])), startsWith(string(triggerBody()?['details']), '[')), triggerBody()?['details'], json('[]'))"
+          },
+          "Detail_facts": {
+            "type": "Compose",
+            "runAfter": {
+              "Detail_blocks": [
+                "Succeeded"
+              ]
+            },
+            "inputs": "@coalesce(first(outputs('Detail_blocks'))?['fallback']?['facts'], json('[]'))"
+          },
+          "Detail_rows": {
+            "type": "Select",
+            "runAfter": {
+              "Detail_facts": [
+                "Succeeded"
+              ]
+            },
+            "inputs": {
+              "from": "@take(outputs('Detail_facts'), 10)",
+              "select": {
+                "name": "@{take(string(coalesce(item()?['title'], '-')), 60)}",
+                "value": "@{take(string(coalesce(item()?['value'], '-')), 300)}"
+              }
+            }
+          },
+          "Detail_names": {
+            "type": "Select",
+            "runAfter": {
+              "Detail_rows": [
+                "Succeeded"
+              ]
+            },
+            "inputs": {
+              "from": "@outputs('Detail_facts')",
+              "select": "@first(split(string(coalesce(item()?['title'], '-')), ' ('))"
+            }
+          },
+          "Alert_id_source": {
+            "type": "Compose",
+            "runAfter": {
+              "Detail_names": [
+                "Succeeded"
+              ]
+            },
+            "inputs": "@take(concat('observe/datastream-freshness/', string(coalesce(triggerBody()?['environment'], 'unknown'))), 128)"
+          },
+          "Alert_id_chars": {
+            "type": "Select",
+            "runAfter": {
+              "Alert_id_source": [
+                "Succeeded"
+              ]
+            },
+            "inputs": {
+              "from": "@range(0, length(outputs('Alert_id_source')))",
+              "select": "@if(contains('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._:/-', substring(outputs('Alert_id_source'), item(), 1)), substring(outputs('Alert_id_source'), item(), 1), '-')"
+            }
+          },
+          "Alert_id": {
+            "type": "Compose",
+            "runAfter": {
+              "Alert_id_chars": [
+                "Succeeded"
+              ]
+            },
+            "inputs": "@join(body('Alert_id_chars'), '')"
+          },
+          "AlertDispatcher_payload": {
+            "type": "Compose",
+            "runAfter": {
+              "Alert_id": [
+                "Succeeded"
+              ]
+            },
+            "inputs": {
+              "channel": "Active Alerts",
+              "source": "observe-freshness-alert",
+              "kind": "alert",
+              "template": "glance",
+              "audience": "platform",
+              "platform": "Observe",
+              "severity": "@{if(equals(triggerBody()?['event'], 'recovery'), 'low', if(equals(triggerBody()?['severity'], 'warning'), 'medium', 'high'))}",
+              "status": "@{if(equals(triggerBody()?['event'], 'recovery'), 'closed', 'open')}",
+              "alert_id": "@{outputs('Alert_id')}",
+              "title": "@{if(equals(triggerBody()?['event'], 'recovery'), 'Observe datastreams are healthy again', 'Observe data is late or missing')}",
+              "ask": "Open Details for the datastreams that fail and follow the runbook. Alerts and dashboards that use these datastreams can be blind until data arrives.",
+              "since": "@{string(coalesce(triggerBody()?['conditionSince'], ''))}",
+              "runbook_url": "@{if(startsWith(string(coalesce(triggerBody()?['runbookUrl'], '')), 'https://'), take(string(triggerBody()?['runbookUrl']), 500), '')}",
+              "link": "@{if(startsWith(string(coalesce(triggerBody()?['pageUrl'], '')), 'https://'), take(string(triggerBody()?['pageUrl']), 500), if(startsWith(string(coalesce(triggerBody()?['tenantUrl'], '')), 'https://'), take(string(triggerBody()?['tenantUrl']), 500), ''))}",
+              "link_title": "@{if(and(startsWith(string(coalesce(triggerBody()?['pageUrl'], '')), 'https://'), not(empty(string(coalesce(triggerBody()?['pageTitle'], ''))))), take(string(triggerBody()?['pageTitle']), 40), 'Open Observe')}",
+              "facts": [
+                {
+                  "name": "Datastreams",
+                  "value": "@{if(empty(body('Detail_names')), '', concat(join(take(body('Detail_names'), 3), ', '), if(greater(length(body('Detail_names')), 3), concat(' and ', string(sub(length(body('Detail_names')), 3)), ' more'), '')))}"
+                },
+                {
+                  "name": "Problem",
+                  "value": "@{take(string(coalesce(triggerBody()?['categoryLabel'], '')), 120)}"
+                }
+              ],
+              "details": "@body('Detail_rows')"
+            }
+          },
+          "Invoke_AlertDispatcher": {
+            "type": "Workflow",
+            "runAfter": {
+              "AlertDispatcher_payload": [
+                "Succeeded"
+              ]
+            },
+            "inputs": {
+              "host": {
+                "workflow": {
+                  "id": "wf-alert-dispatcher"
+                }
+              },
+              "body": "@outputs('AlertDispatcher_payload')"
+            }
+          }
+        }
+      },
+      "Is_delivered": {
+        "type": "If",
+        "runAfter": {
+          "Post_to_AlertDispatcher": [
+            "Succeeded"
+          ]
+        },
+        "expression": {
+          "equals": [
+            "@coalesce(outputs('Invoke_AlertDispatcher')?['statusCode'], 200)",
+            200
+          ]
+        },
+        "actions": {
+          "Respond_accepted": {
+            "type": "Response",
+            "kind": "Http",
+            "runAfter": {},
+            "inputs": {
+              "statusCode": 200,
+              "body": {
+                "status": "processed",
+                "messageId": "@{coalesce(body('Invoke_AlertDispatcher')?['teamsMessageId'], triggerBody()?['updateMessageId'], '')}"
+              }
+            }
+          }
+        },
+        "else": {
+          "actions": {
+            "Respond_502_status": {
+              "type": "Response",
+              "kind": "Http",
+              "runAfter": {},
+              "inputs": {
+                "statusCode": 502,
+                "body": {
+                  "error": "Alert Dispatcher delivery failed. Check the observe-freshness-alert run history."
+                }
+              }
+            }
+          }
+        }
+      },
+      "Respond_502": {
+        "type": "Response",
+        "kind": "Http",
+        "runAfter": {
+          "Post_to_AlertDispatcher": [
+            "Failed",
+            "TimedOut",
+            "Skipped"
+          ]
+        },
+        "inputs": {
+          "statusCode": 502,
+          "body": {
+            "error": "Alert Dispatcher delivery failed. Check the observe-freshness-alert run history."
+          }
+        }
+      }
+    },
+    "outputs": {},
+    "triggers": {
+      "When_an_HTTP_request_is_received": {
+        "type": "Request",
+        "kind": "Http",
+        "inputs": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "schemaVersion": {
+                "type": "string"
+              },
+              "environment": {
+                "type": "string"
+              },
+              "eventId": {
+                "type": "string"
+              },
+              "event": {
+                "type": "string"
+              },
+              "severity": {
+                "type": "string"
+              },
+              "endpoint": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "category": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "categoryLabel": {
+                "type": "string"
+              },
+              "conditionSince": {
+                "type": "string"
+              },
+              "occurredAt": {
+                "type": "string"
+              },
+              "updateMessageId": {
+                "type": "string"
+              },
+              "runbookUrl": {
+                "type": "string"
+              },
+              "owner": {
+                "type": "string"
+              },
+              "details": {
+                "type": "array"
+              },
+              "tenantUrl": {
+                "type": "string"
+              },
+              "pageUrl": {
+                "type": "string"
+              },
+              "pageTitle": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "kind": "Stateful"
+}

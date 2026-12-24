@@ -1,0 +1,150 @@
+<!-- Illustrative template — customize thresholds, groups, and filters for your environment. -->
+
+# platform-proactive-correlation: what is abnormal now, before anyone asks?
+
+Run without a user question (shift start, before meetings, or scheduled) to check every site for abnormal signals per layer against normal, rank sites, and run `platform-cross-domain-correlation` on the worst sites. Read-only. Tenant-wide queries use complete data only (see glossary "Cadence"; tune cadence to credit budget).
+
+## Step 1: Check the datastreams
+
+Run step 1 of `platform-cadence-awareness`. For every datastream that is late, do not use its signal below, and write "not checked: stream late".
+
+## Step 2: Abnormal signals (run all eight)
+
+**A. Link QoE lower than its own 7-day normal** (time range 168 hours), dataset ${datasets.sdwan_link_score.name} (${datasets.sdwan_link_score.id}):
+
+```opal
+make_col edge_name:string(labels["edge_name"]), link_name:string(labels["vceLinkName"])
+make_col site_code:substring(replace_regex(edge_name, /^staged_([0-9]+_)?/i, ""), 0, 7), link_qoe:(VoiceScore + VideoScore + TransactionalScore) / 3.0
+make_col recent:if(timestamp > query_end_time() - 1h, 1, 0)
+statsby recent_n:sum(recent), recent_sum:sum(if(recent = 1, link_qoe, 0.0)), base_n:sum(1 - recent), base_sum:sum(if(recent = 0, link_qoe, 0.0)), group_by(site_code, edge_name, link_name)
+filter recent_n > 0 and base_n > 0
+make_col qoe_last_1h:recent_sum / recent_n, qoe_normal_7d:base_sum / base_n
+filter qoe_last_1h < 8.5 and qoe_last_1h <= qoe_normal_7d - 1.5
+pick_col site_code, edge_name, link_name, qoe_last_1h, qoe_normal_7d
+sort asc(qoe_last_1h)
+limit 1000
+```
+
+**B. Links that are not stable now** (time range 1 hour), dataset ${datasets.sdwan_metrics.name} (${datasets.sdwan_metrics.id}):
+
+```opal
+filter metric = "vceLinkState" and value = 1
+make_col edge_name:string(labels["edge_name"]), link_name:string(labels["vceLinkName"]), link_state:string(labels["vceLinkState"])
+make_col stamped:concat_strings(string(timestamp), "|", link_state)
+statsby newest:max(stamped), group_by(edge_name, link_name)
+make_col link_state:split_part(newest, "|", 2), site_code:substring(replace_regex(edge_name, /^staged_([0-9]+_)?/i, ""), 0, 7)
+filter link_state = "unstable" or link_state = "dead" or link_state = "disconnected" or link_state = "initial"
+pick_col site_code, edge_name, link_name, link_state
+limit 1000
+```
+
+**C. Edges that stopped answering** (time range 24 hours), dataset ${datasets.sdwan_metrics.name} (${datasets.sdwan_metrics.id}). An edge is in the list when its newest 3 or more samples failed after an earlier success. Edges that never answer SNMP are left out:
+
+```opal
+filter metric = "up" and string(labels["job"]) = "snmp_exporter"
+make_col edge_name:string(labels["edge_name"]), ts:int64(timestamp)
+make_col last_success_ns:window(max(if(value = 1, ts, int64(0))), group_by(edge_name))
+filter ts > last_success_ns
+statsby trailing_failures:count(), last_success:max(last_success_ns), group_by(edge_name)
+filter trailing_failures >= 3 and last_success > 0
+make_col site_code:substring(replace_regex(edge_name, /^staged_([0-9]+_)?/i, ""), 0, 7), last_success_utc:from_nanoseconds(last_success)
+pick_col site_code, edge_name, trailing_failures, last_success_utc
+limit 1000
+```
+
+**D. More poor MS Teams calls than normal** (time range 168 hours), dataset ${datasets.ms_teams_call_records.name} (${datasets.ms_teams_call_records.id}). A call counts at both of its sites (once if both ends are at one site). "Recent" is calls that ended 90 minutes to 3 hours ago. "Normal" is calls that ended in the same hours of the day on the previous 7 days:
+
+```opal
+make_col r:window(row_number(), group_by(call_id), order_by(desc(_c_bucket)))
+filter r = 1
+drop_col r
+make_col sites:if(is_null(callee_site_coded) or callee_site_coded = caller_site_coded, make_array(caller_site_coded), if(is_null(caller_site_coded), make_array(callee_site_coded), make_array(caller_site_coded, callee_site_coded)))
+flatten_single sites
+make_col site_code:string(_c_sites_value)
+filter not is_null(site_code)
+make_col poor:if(rtt_breaches > 0 or packet_loss_breaches > 0 or jitter_breaches > 0, 1, 0)
+make_col age_ns:int64(query_end_time()) - int64(call_end)
+make_col recent:if(age_ns > 5400000000000 and age_ns <= 10800000000000, 1, 0)
+make_col same_hours_before:if(age_ns > 86400000000000 and mod(age_ns, 86400000000000) > 5400000000000 and mod(age_ns, 86400000000000) <= 10800000000000, 1, 0)
+statsby recent_calls:sum(recent), recent_poor:sum(if(recent = 1, poor, 0)), base_calls:sum(same_hours_before), base_poor:sum(if(same_hours_before = 1, poor, 0)), group_by(site_code)
+filter recent_calls >= 20 and base_calls >= 100
+make_col poor_pct_recent:100.0 * recent_poor / recent_calls, poor_pct_normal:100.0 * base_poor / base_calls
+filter poor_pct_recent >= 2 * poor_pct_normal and poor_pct_recent - poor_pct_normal >= 10
+pick_col site_code, recent_calls, poor_pct_recent, poor_pct_normal
+limit 1000
+```
+
+**E. Wi-Fi issues or lower Wi-Fi health** (time range 24 hours), dataset ${datasets.wireless_site_health.name} (${datasets.wireless_site_health.id}):
+
+```opal
+make_col recent:if(poll_time > query_end_time() - 1h, 1, 0)
+statsby recent_polls:sum(recent), p1_recent:max(if(recent = 1, p1_issue_count, 0)), health_recent_sum:sum(if(recent = 1, client_health_pct, 0.0)), base_polls:sum(1 - recent), health_base_sum:sum(if(recent = 0, client_health_pct, 0.0)), group_by(site_code)
+filter recent_polls > 0 and base_polls > 0
+make_col client_health_recent:health_recent_sum / recent_polls, client_health_normal:health_base_sum / base_polls
+filter p1_recent > 0 or client_health_recent <= client_health_normal - 10
+pick_col site_code, p1_recent, client_health_recent, client_health_normal
+limit 1000
+```
+
+**F. More failed ControlUp tests than normal** (time range 168 hours), dataset ${datasets.controlup_test_net_ping.name} (${datasets.controlup_test_net_ping.id}) with ${datasets.controlup_hive.name} (${datasets.controlup_hive.id}) as input `hive`:
+
+```opal
+join on(hive_id = @hive.hive_id and hive_type = @hive.hive_type), site_code:@hive.site_code
+filter not is_null(site_code)
+make_col failed:if(status = "failure", 1, 0), recent:if(test_time > query_end_time() - 3h, 1, 0)
+statsby recent_tests:sum(recent), recent_failed:sum(if(recent = 1, failed, 0)), base_tests:sum(1 - recent), base_failed:sum(if(recent = 0, failed, 0)), group_by(site_code)
+filter recent_tests >= 20 and base_tests >= 20
+make_col fail_pct_recent:100.0 * recent_failed / recent_tests, fail_pct_normal:100.0 * base_failed / base_tests
+filter fail_pct_recent >= 2 * fail_pct_normal and fail_pct_recent >= 5
+pick_col site_code, recent_tests, fail_pct_recent, fail_pct_normal
+limit 1000
+```
+
+**G. More Citrix connection failures than normal** (time range 168 hours), dataset ${datasets.controlup_citrix_attempts.name} (${datasets.controlup_citrix_attempts.id}). Failures are all failed attempts: failed, timed out or canceled, and aborted. The data is about 40 minutes late, so "recent" is the 3 hours that ended 1 hour ago. Real site codes only; `unmapped` (home, public and VPN clients) is not a site:
+
+```opal
+filter site_code != "unmapped"
+filter interval_end <= query_end_time() - 1h
+make_col failed:attempts_failed + attempts_timed_out_or_canceled + attempts_aborted, recent:if(interval_end > query_end_time() - 4h, 1, 0)
+statsby recent_attempts:sum(if(recent = 1, attempts_total, 0)), recent_failed:sum(if(recent = 1, failed, 0)), base_attempts:sum(if(recent = 0, attempts_total, 0)), base_failed:sum(if(recent = 0, failed, 0)), group_by(site_code)
+filter recent_attempts >= 30 and base_attempts >= 100
+make_col fail_pct_recent:100.0 * recent_failed / recent_attempts, fail_pct_normal:100.0 * base_failed / base_attempts
+filter fail_pct_recent >= 2 * fail_pct_normal and fail_pct_recent >= 5
+pick_col site_code, recent_attempts, fail_pct_recent, fail_pct_normal
+limit 1000
+```
+
+**H. SD-WAN link flapping** (1h), ${datasets.sdwan_metrics.name} (${datasets.sdwan_metrics.id}); `fleet_sites >= 8` = VCO storm:
+
+```opal
+filter metric = "vceLinkState" and value = 1
+make_col edge_name:string(labels["edge_name"]), l:string(labels["vceLinkName"]), s:string(labels["vceLinkState"])
+filter not starts_with(edge_name, "LAB") and not match_regex(lower(l), /(^|[^a-z0-9])(cell|cellular|lte|5g|wwan|firstnet|cradlepoint|starlink|satellite|backup|standby|secondary)($|[^a-z0-9])/) and not (match_regex(lower(l), /(^|[^a-z0-9])(t-?mobile|wireless|mobile)($|[^a-z0-9])/) and not match_regex(lower(l), /(^|[^a-z0-9])(mpls|adi|dia|ase|ethernet|fiber|fios|broadband|coax|cable|evpl|epl|p2p|pip)($|[^a-z0-9])/))
+make_col site_code:substring(replace_regex(edge_name, /^staged_([0-9]+_)?/i, ""), 0, 7), p:window(lag(s, 1), group_by(edge_name, l), order_by(timestamp))
+statsby transitions_60m:sum(if(not is_null(p) and p != s and s != "standby", 1, 0)), down_60m:sum(if(not is_null(p) and p != s and s != "stable" and s != "standby", 1, 0)), group_by(site_code, edge_name, l)
+filter transitions_60m >= 4 and down_60m >= 2
+make_col rk:window(row_number(), group_by(site_code), order_by(asc(edge_name), asc(l))), fleet_sites:window(sum(if(rk = 1, 1, 0)), group_by())
+limit 1000
+```
+
+## Step 3: Rank the sites
+
+1. Combine **all** sites from A–H (up to 1,000 rows/query; if 1,000, note truncation and re-run per region). Count layers with a signal: WAN (A, B, C, H), Teams (D), Wi-Fi (E), ControlUp (F), Citrix (G).
+2. Sort by the number of layers, then by edge unreachable (C) or disconnected links (B) first, then by tier (Criticality-1 and Criticality-2 first). For the tier, query ${datasets.sdwan_sites.name} (${datasets.sdwan_sites.id}) for the listed sites.
+3. A site with only one weak signal (for example one link just below 8.5) is "watch", not "act".
+
+## Step 4: Correlate the worst sites
+
+Run `platform-cross-domain-correlation` for at most the 3 highest sites with 2 or more layers, or with an unreachable edge. Use a window of 6 hours. Do not run it for more sites unless the user asks, to keep the cost low.
+
+## Answer format
+
+1. **Result:** for example "4 sites need action, 7 sites to watch, no abnormal signal in Wi-Fi".
+2. **Table:** site, tier, layers with a signal, the signals with their values and normal values, action or watch.
+3. The evidence record from `platform-cross-domain-correlation` for each correlated site.
+4. **Not checked:** signals that were left out because the stream is late, and sources that this tenant does not have.
+5. The evidence contract of the glossary.
+
+If no signal is found, say "no abnormal signal found" and still give the datasets consulted and the cadence warnings.
+
+${glossary}

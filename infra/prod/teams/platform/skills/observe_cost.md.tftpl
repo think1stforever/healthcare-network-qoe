@@ -1,0 +1,96 @@
+<!-- Illustrative template — customize thresholds, groups, and filters for your environment. -->
+
+# platform-observe-cost: where do the Observe credits go?
+
+Use this skill when the user asks about Observe cost, credits, the most expensive teams, datastreams, datasets, dashboards or monitors, a change in cost, or the unattributed credits. It only reads data. It never changes an object. Each owner team decides what to change.
+
+## The data
+
+- ${datasets.usage_by_datastream.name} (${datasets.usage_by_datastream.id}): one row for each hour (`_c_valid_from`) and datastream, with `team`, `owner_status`, `transform_credits`, `query_credits`, `monitor_credits`, `platform_credits`, `credits` (the sum of the four) and `ingest_gib`. Ingest rows and credit rows are separate: use `sum()` and ignore nulls. Use the available retention window.
+- `datastream = "unattributed"`: credits with no datastream (all `platform_credits`, objects not in the lineage table, objects that read only reference tables). `team = "unattributed"` with a real datastream: the datastream has no confirmed owner.
+- ${datasets.usage_metrics.name} (${datasets.usage_metrics.id}): credits for each object, for the top consumers (step 4). Names come from ${datasets.usage_datasets.name} (${datasets.usage_datasets.id}), ${datasets.usage_dashboards.name} (${datasets.usage_dashboards.id}) and ${datasets.usage_monitors.name} (${datasets.usage_monitors.id}).
+- **Cadence (illustrative):** hourly rows. The newest 2 hours are not complete (the newest hour had about a quarter of the credits of a normal hour). Do not call a low newest hour a drop.
+- Credits are raw credits. Do not give a currency or a "% of contract": the contract credit period is not confirmed.
+- No user data: do not group by a user and do not name a person. A worksheet shows as "Worksheet" with its ID.
+
+## Step 1: Data up to (time range 6 hours)
+
+```opal
+filter credits > 0
+statsby last_credit_hour:max(_c_valid_from), group_by()
+```
+
+If the result is more than 3 hours before now, say that the usage data is late and that the numbers below can be low.
+
+## Step 2: Credits by team, datastream and kind (time range = the user's window; default 168 hours)
+
+```opal
+statsby credits:sum(credits), transform_credits:sum(transform_credits), query_credits:sum(query_credits), monitor_credits:sum(monitor_credits), platform_credits:sum(platform_credits), ingest_gib:sum(ingest_gib), group_by(team, owner_status, datastream)
+filter credits > 0 or ingest_gib > 0
+make_col share_percent:round(100 * credits / window(sum(credits), group_by()), 1)
+sort desc(credits)
+```
+
+Add the rows for each team for the team table. The tenant transform cost per GiB = all `transform_credits` / all `ingest_gib`.
+
+## Step 3: Change against the week before (14 complete UTC days, time range 384 hours)
+
+```opal
+make_col today:parse_isotime(concat_strings(format_time(query_end_time() - 2h, 'YYYY-MM-DD'), "T00:00:00Z"))
+filter _c_valid_from >= today - 14d and _c_valid_from < today
+statsby this_week:sum(if(_c_valid_from >= today - 7d, coalesce(credits, 0.0), 0.0)), last_week:sum(if(_c_valid_from < today - 7d, coalesce(credits, 0.0), 0.0)), group_by(team, datastream)
+filter this_week > 0 or last_week > 0
+make_col change_percent:if(last_week > 0, round(100 * (this_week - last_week) / last_week, 1), float64_null())
+sort desc(this_week)
+```
+
+## Step 4: Top consumers (time range = the user's window; default 168 hours)
+
+Dataset ${datasets.usage_metrics.name} (${datasets.usage_metrics.id}) as the main input; add ${datasets.usage_datasets.name} (${datasets.usage_datasets.id}) as input `datasets`, ${datasets.usage_dashboards.name} (${datasets.usage_dashboards.id}) as input `dashboards` and ${datasets.usage_monitors.name} (${datasets.usage_monitors.id}) as input `monitors`:
+
+```opal
+filter metric = "credits_transform" or metric = "credits_adhoc_query" or metric = "credits_inlined_query" or metric = "credits_monitor" or metric = "credits_system"
+make_col kind:case(metric = "credits_system", "Platform", metric = "credits_monitor", "Monitor", not is_null(dashboard_id), "Dashboard", not is_null(worksheet_id), "Worksheet", metric = "credits_transform", "Dataset transform", true, "Dataset queries")
+make_col dashboard_id:if(kind = "Dashboard", dashboard_id, int64_null()), worksheet_id:if(kind = "Worksheet", worksheet_id, int64_null()), monitor_id:if(kind = "Monitor", monitor_id, int64_null()), dataset_id:if(kind = "Dataset transform" or kind = "Dataset queries", dataset_id, int64_null())
+statsby credits:sum(value), group_by(kind, dataset_id, dashboard_id, monitor_id, worksheet_id)
+make_col share_percent:round(100 * credits / window(sum(credits), group_by()), 1)
+filter kind != "Platform"
+sort desc(credits)
+limit 10
+lookup on(dataset_id = @datasets.dataset_id), dataset_name:@datasets.name
+lookup on(dashboard_id = @dashboards.dashboard_id), dashboard_name:@dashboards.name
+lookup on(monitor_id = @monitors.monitor_id), monitor_name:@monitors.name
+make_col object_id:string(coalesce(dashboard_id, monitor_id, worksheet_id, dataset_id)), object_name:coalesce(dashboard_name, monitor_name, dataset_name, if(is_null(worksheet_id), "unknown", "Worksheet"))
+pick_col object_name, object_id, kind, credits, share_percent
+```
+
+`share_percent` is the share of all credits, including platform credits.
+
+## Step 5: Unattributed credits (time range = the user's window, the same as steps 2 and 4; default 168 hours)
+
+```opal
+statsby credits:sum(credits), unattributed:sum(if(datastream = "unattributed", credits, 0.0)), platform:sum(platform_credits), no_confirmed_owner:sum(if(team = "unattributed" and datastream != "unattributed", credits, 0.0)), group_by()
+filter credits > 0
+make_col unattributed_percent:round(100 * unattributed / credits, 1), platform_percent:round(100 * platform / credits, 1)
+```
+
+The Executive Overview colors apply: below 15% green, 15% to 25% yellow, 25% and above red. Platform credits are always unattributed; when `unattributed_percent` is much higher than `platform_percent`, the lineage table is probably stale (refresh: `infra/docs/DATASTREAM_LINEAGE.md`; monitor `Platform/Usage Lineage Unattributed Credits`).
+
+## Findings
+
+- **Transform cost far above ingest:** transform credits per ingested GiB of a datastream more than 10 times the tenant value, with at least 10 transform credits. Find its transform datasets in step 4 and check them for a long lookback, a wide join or a frequent rebuild. Example: inspect any datastream whose transform credits per GiB far exceed the tenant average and trace its largest transform dataset in step 4.
+- **Query-heavy:** `query_credits` higher than `transform_credits` for a datastream with at least 10 credits: dashboards, monitors or API calls read it often. Name the "Dataset queries" and "Dashboard" rows of step 4.
+- **Monitor cost:** at least 10 `monitor_credits` for a datastream: a monitor reads a large dataset often (step 4, "Monitor").
+- **Rise:** `this_week` more than 1.5 times `last_week` and at least 10 credits more: check step 4 for a new or changed object.
+- **Unattributed share:** yellow or red in step 5.
+- For each finding, give the owner team (`team`; "Observe Platform team" for `unattributed`) and one action. Each team decides.
+
+## Answer format
+
+1. **Result:** one line, for example "<N> credits in 7 days; 2 findings".
+2. **Tables:** credits by team (credits, share, change against last week); the top 5 datastreams (credits by kind, ingest GiB, credits per GiB); the top consumers of step 4.
+3. **Findings** with the evidence, the owner team and the action.
+4. **Not checked:** currency and contract share; cost per user.
+5. The evidence contract of the glossary.
+
+${glossary}

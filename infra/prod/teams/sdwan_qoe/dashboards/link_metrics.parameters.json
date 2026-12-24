@@ -1,0 +1,28 @@
+[
+ {
+  "id": "Metric_Type",
+  "name": "Metric Type",
+  "defaultValue": {
+   "string": "Latency"
+  },
+  "valueKind": {
+   "type": "STRING",
+   "keyForDatasetId": null,
+   "arrayItemType": null,
+   "tagName": null
+  }
+ },
+ {
+  "id": "EdgeName",
+  "name": "Edge",
+  "defaultValue": {
+   "string": "SITE003-000001A-SD01"
+  },
+  "valueKind": {
+   "type": "STRING",
+   "keyForDatasetId": null,
+   "arrayItemType": null,
+   "tagName": null
+  }
+ }
+]

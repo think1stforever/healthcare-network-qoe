@@ -1,0 +1,8 @@
+filter metric = "vceLinkState" and value = 1
+make_col edge_name:string(labels.edge_name), link:string(labels.vceLinkName), link_state:string(labels.vceLinkState)
+filter not starts_with(edge_name, "LAB")
+statsby samples:count(), down_samples:sum(if(link_state = "initial" or link_state = "dead" or link_state = "disconnected", 1, 0)), group_by(edge_name, link)
+filter samples >= ${min_samples} and down_samples = samples
+make_col site_code:substring(replace_regex(edge_name, /^staged_([0-9]+_)?/i, ""), 0, 7)
+make_col summary:strcat("SD-WAN link ", edge_name, " | ", link, " (", site_code, "): down in all ", string(samples), " state samples of the last 7 days")
+pick_col edge_name, link, site_code, samples, down_samples, summary

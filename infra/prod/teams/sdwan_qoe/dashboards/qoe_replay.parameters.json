@@ -1,0 +1,15 @@
+[
+ {
+  "id": "ReplayTick",
+  "name": "Replay tick",
+  "defaultValue": {
+   "string": "2025-01-15T12:00:00Z"
+  },
+  "valueKind": {
+   "type": "STRING",
+   "keyForDatasetId": null,
+   "arrayItemType": null,
+   "tagName": null
+  }
+ }
+]

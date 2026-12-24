@@ -1,0 +1,7 @@
+make_col noise:coalesce(match_regex(failed_name, ${noise}), false)
+timechart 1h, tests:sum(lookups), failures:sum(if(response_code = "SERVFAIL" and not noise, lookups, 0)), group_by(server)
+make_col bucket_end:_c_valid_to, source:"dns:servfail", value:if(tests > 0, 100.0 * float64(failures) / float64(tests), float64_null()),
+  unit:"%", floor:float64(${servfail_percent}), min_samples:${min_lookups}
+make_col state:case(tests < min_samples, "no_data", value >= floor, "bad", true, "ok")
+make_col ready_minutes:${ready_minutes}
+pick_col _c_valid_from, _c_valid_to, bucket_end, server, source, tests, failures, value, unit, floor, min_samples, state, ready_minutes

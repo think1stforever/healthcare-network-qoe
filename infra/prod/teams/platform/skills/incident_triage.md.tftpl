@@ -1,0 +1,118 @@
+<!-- Illustrative template — customize thresholds, groups, and filters for your environment. -->
+
+# platform-incident-triage: what is wrong at a site or edge, and what ticket should we open?
+
+Use this skill when the user reports a problem at a site or an SD-WAN edge, asks for a root cause, or asks for ServiceNow ticket text. Start from a `site_code` (for example `SITE001`) or an edge name (for example `SITE001-000BMDF-SD01`; its first 7 characters are the site code). Replace `<SITE_CODE>` and `<PEER>` in the queries. This skill only reads data. It never creates a ticket, a monitor or a mute.
+
+## Step 1: Current state
+
+Run steps 1, 2 and 3 of the `platform-site-health` skill (site details, edges, link QoE and link state). Record every item that is not green.
+
+## Step 2: When did it start? (24 hours, by hour)
+
+Link QoE by hour, dataset ${datasets.sdwan_link_score.name} (${datasets.sdwan_link_score.id}):
+
+```opal
+make_col edge_name:string(labels["edge_name"]), link_name:string(labels["vceLinkName"])
+filter substring(replace_regex(edge_name, /^staged_([0-9]+_)?/i, ""), 0, 7) = "<SITE_CODE>"
+make_col link_qoe:(VoiceScore + VideoScore + TransactionalScore) / 3.0
+make_col hour:format_time(timestamp, "YYYY-MM-DD HH24:00")
+statsby link_qoe:avg(link_qoe), group_by(hour, edge_name, link_name)
+sort asc(hour)
+```
+
+MS Teams poor calls by hour, dataset ${datasets.ms_teams_call_records.name} (${datasets.ms_teams_call_records.id}):
+
+```opal
+make_col r:window(row_number(), group_by(call_id), order_by(desc(_c_bucket)))
+filter r = 1
+drop_col r
+filter caller_site_coded = "<SITE_CODE>" or callee_site_coded = "<SITE_CODE>"
+make_col hour:format_time(call_start, "YYYY-MM-DD HH24:00")
+statsby calls:count(), poor_calls:sum(if(rtt_breaches > 0 or packet_loss_breaches > 0 or jitter_breaches > 0, 1, 0)), group_by(hour)
+sort asc(hour)
+```
+
+Give the first hour in which a link turned yellow or red, or the poor-call share went up. Call it the probable start. Say "probable": the data shows a match in time, not a proven cause.
+
+## Step 3: Which link, and which peer? (4 hours)
+
+Run step 4 of the `platform-site-health` skill. Its `link_key` names the link of each path.
+
+- **Link:** say that a link or its carrier is the probable cause only when link-level data shows it: the link QoE or link state of that link (step 1 or 2) is yellow or red, or most critical paths of the site use that one `link_key` and the other links have few. Otherwise say "no single link stands out".
+- **Peer:** before you say that the cause is at a peer, run this query for that peer on ${datasets.sdwan_path_score.name} (${datasets.sdwan_path_score.id}):
+
+```opal
+make_col edge_name:string(labels["edge_name"]), peer:string(labels["vcePathPeerName"])
+filter peer = "<PEER>"
+make_col site:substring(replace_regex(edge_name, /^staged_([0-9]+_)?/i, ""), 0, 7), critical:if(VoiceScore = 0 or VideoScore = 0 or TransactionalScore = 0, 1, 0)
+statsby critical:sum(critical), samples:count(), group_by(site)
+statsby sites:count(), sites_with_critical:sum(if(critical > 0, 1, 0)), group_by()
+```
+
+Say that the cause is probably at the peer only when many of the sites that talk to it also have critical paths to it. Give both numbers.
+
+## Step 3b: Circuit-flapping check (60 minutes)
+
+When a link is unstable or a user reports intermittent drops, check `vceLinkState` transitions over the last 60 minutes on ${datasets.sdwan_metrics.name} (${datasets.sdwan_metrics.id}) for `<SITE_CODE>` (excluding `LAB*` edges and pure `standby` links) and compare with the fleet transition count:
+
+- **Single-circuit ISP flap:** one wired primary link has `>= 4` transitions (`>= 2` down transitions) in 60 minutes while sibling links stay `stable` and fewer than 8 sites fleet-wide are transitioning. Even if DMPO keeps site QoE green, include the circuit ID, carrier, and 60-minute transition count in the draft ServiceNow ticket text.
+- **Site-wide or fleet VCO gateway storm:** all links on the edge transition together (edge reboot or site power/transport event) or `>= 8` distinct sites transition within 10 minutes (fleet VCO gateway reconnect storm). Do not open a single-carrier ISP ticket.
+- **Standby or cellular bounce:** transitions are confined to a `standby`, cellular, FirstNet, or Starlink backup link while wired primary links remain `stable`. Treat as low-priority backup noise rather than a primary WAN incident.
+
+## Step 4: Alerts that already exist (7 days)
+
+Use your alert search tool for active alerts that name the site code or the edge name. Then query ${datasets.monitor_alarms.name} (${datasets.monitor_alarms.id}):
+
+```opal
+filter contains(string(CapturedValues), "<SITE_CODE>")
+statsby alarms:count(), first_start:min(Start), last_start:max(Start), active:sum(if(Active, 1, 0)), group_by(MonitorName, Severity)
+```
+
+Observe does not hold ServiceNow ticket status. Always write "ServiceNow ticket status: not verified" and tell the user to look in ServiceNow for an open incident on the edge before they create a new one.
+
+## Step 5: Other views of the same site (24 hours)
+
+Run steps 5 and 7 of the `platform-site-health` skill (ControlUp and Wireless). A problem that ControlUp tests and Wireless also show is probably at the site. A problem on only one SD-WAN link is probably the circuit.
+
+## Step 6: DNS in the incident window (whole tenant; DNS has no site)
+
+Internal names that fail, dataset ${datasets.dns_name.name} (${datasets.dns_name.id}):
+
+```opal
+filter response_code = "NXDOMAIN" or response_code = "SERVFAIL" or response_code = "REFUSED"
+filter match_regex(name, ${dns.internal}) and not match_regex(name, ${dns.noise})
+statsby clients:max(clients), lookups:sum(lookups), first_hour:min(_c_valid_from), group_by(name, response_code)
+filter clients >= 100
+sort desc(clients)
+limit 20
+```
+
+SERVFAIL by DNS server, dataset ${datasets.dns_server.name} (${datasets.dns_server.id}):
+
+```opal
+make_col noise:coalesce(match_regex(failed_name, ${dns.noise}), false)
+statsby lookups:sum(lookups), servfail:sum(if(response_code = "SERVFAIL" and not noise, lookups, 0)), group_by(server)
+filter lookups >= ${dns.min_lookups}
+make_col servfail_percent:round(100.0 * servfail / lookups, 2)
+sort desc(servfail_percent)
+limit 10
+```
+
+Run both for the incident window and for the same hours of the day before. A name that fails only in the window, or a server above 10% SERVFAIL, is a probable cause when many sites show the symptom at the same time. DNS cannot point to one site.
+
+## Answer format
+
+1. **Summary:** the problem in one sentence, the probable start time (UTC and Pacific), and the affected edge and links.
+2. **Evidence timeline:** time, what changed, dataset name, dataset ID. Use only data from this chat.
+3. **Probable cause and confidence:** high, medium or low, with the reason. Say what data is missing.
+4. **Existing alerts:** from step 4, and "ServiceNow ticket status: not verified".
+5. **Draft ServiceNow ticket text** (the user decides; do not create it):
+   - Short description: `<SITE_CODE> <edge or link>: <symptom> since <time UTC>`
+   - Configuration item: the edge name.
+   - Description: symptom, start time, affected links and carriers, site name and tier, the evidence timeline with dataset IDs, and what you did not check.
+   - Suggested next step: for example "check the carrier circuit <circuit number>" or "check the edge in VeloCloud Orchestrator".
+   Do not put personal data in the ticket text.
+6. **Evidence:** dataset name, dataset ID and time range of every query.
+
+${glossary}

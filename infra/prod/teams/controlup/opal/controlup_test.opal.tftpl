@@ -1,0 +1,72 @@
+filter int64(DATASTREAM_ID) = ${datastream_id}
+// dev, stage and prod send to this datastream, each with its own ingest token;
+// only the prod token's rows feed the curated datasets.
+filter DATASTREAM_TOKEN_ID = "${prod_token_id}"
+
+make_col records_array: FIELDS."records"
+flatten_single records_array
+filter string(_c_records_array_value.record_type) = "controlup_test"
+filter string(_c_records_array_value.sub_type) = "${sub_type}"
+
+make_col
+  test_time:         parse_isotime(string(_c_records_array_value.test_time)),
+  collected_at:      parse_isotime(string(_c_records_array_value.collected_at)),
+  test_id:           string(_c_records_array_value.test_id),
+  scout_id:          string(_c_records_array_value.scout_id),
+  scout_name:        string(_c_records_array_value.scout_name),
+  scout_type:        string(_c_records_array_value.scout_type),
+  sub_type:          string(_c_records_array_value.sub_type),
+  telemetry_type:    string(_c_records_array_value.telemetry_type),
+  status:            string(_c_records_array_value.status),
+  latency_ms:        float64(_c_records_array_value.latency_ms),
+  jitter_ms:         float64(_c_records_array_value.jitter_ms),
+  packet_loss_pct:   float64(_c_records_array_value.packet_loss_pct),
+  hive_id:           coalesce(int64(_c_records_array_value.hive_id), int64(_c_records_array_value.cloud_hive_id)),
+  hive_type:         lower(string(_c_records_array_value.execution_location_type)),
+  parent_scout_id:   string(_c_records_array_value.parent_scout_id),
+  parent_scout_name: string(_c_records_array_value.parent_scout_name),
+  parent_sub_type:   string(_c_records_array_value.parent_sub_type),
+  metrics:           string(_c_records_array_value.metrics),
+%{ if with_fail_reason ~}
+  fail_reason:         string(_c_records_array_value.fail_reason),
+  fail_reason_details: string(_c_records_array_value.fail_reason_details),
+%{ endif ~}
+  source:            string(_c_records_array_value.source)
+
+set_valid_from options(max_time_diff:4h), test_time
+
+// The service delivers at least once (window overlap, startup replay), so one
+// ControlUp result can arrive more than once. Keep exactly one row per test_id:
+// the first arrival, then the first position in that payload (two copies can
+// share a bundle). Copies share test_time, so a short frame finds them.
+make_col _arrived: int64(BUNDLE_TIMESTAMP),
+  _position: OBSERVATION_INDEX * 1000000 + int64(replace(replace(_c_records_array_path, "[", ""), "]", ""))
+make_col _first_arrival: window(min(_arrived), group_by(test_id), frame(back:1m, ahead:1m))
+filter is_null(test_id) or _arrived = _first_arrival
+make_col _first_position: window(min(_position), group_by(test_id), frame(back:1m, ahead:1m))
+filter is_null(test_id) or _position = _first_position
+
+pick_col
+  test_time,
+  collected_at,
+  test_id,
+  scout_id,
+  scout_name,
+  scout_type,
+  sub_type,
+  telemetry_type,
+  status,
+  latency_ms,
+  jitter_ms,
+  packet_loss_pct,
+  hive_id,
+  hive_type,
+  parent_scout_id,
+  parent_scout_name,
+  parent_sub_type,
+  metrics,
+%{ if with_fail_reason ~}
+  fail_reason,
+  fail_reason_details,
+%{ endif ~}
+  source

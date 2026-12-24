@@ -1,0 +1,16 @@
+{
+  "serviceProviderConnections": {
+    "azureTables": {
+      "displayName": "MI_Connection",
+      "parameterValues": {
+        "tableStorageEndpoint": "https://laopsprod.table.core.windows.net",
+        "authProvider": {
+          "Type": "ManagedServiceIdentity"
+        }
+      },
+      "serviceProvider": {
+        "id": "/serviceProviders/AzureTables"
+      }
+    }
+  }
+}

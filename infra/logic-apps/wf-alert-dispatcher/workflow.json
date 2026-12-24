@@ -1,0 +1,2780 @@
+{
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "contentVersion": "1.0.0.0",
+    "triggers": {
+      "When_a_HTTP_request_is_received": {
+        "type": "Request",
+        "kind": "Http",
+        "inputs": {
+          "method": "POST",
+          "schema": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "actions": {
+      "FeedbackUrl": {
+        "type": "Compose",
+        "inputs": "https://obs-relay.example.org/api/observe_feedback",
+        "runAfter": {}
+      },
+      "Channel_map": {
+        "type": "Compose",
+        "inputs": {
+          "General Requests": "<YOUR_TEAMS_CHANNEL_ID_GENERAL_REQUESTS>",
+          "Access Requests": "<YOUR_TEAMS_CHANNEL_ID_ACCESS_REQUESTS>",
+          "Intake Requests": "<YOUR_TEAMS_CHANNEL_ID_INTAKE_REQUESTS>",
+          "Active Alerts": "<YOUR_TEAMS_CHANNEL_ID_ACTIVE_ALERTS>",
+          "Announcements": "<YOUR_TEAMS_CHANNEL_ID_ANNOUNCEMENTS>",
+          "NetOps - FYI": "<YOUR_TEAMS_CHANNEL_ID_PLATFORM_ALERTS>",
+          "Notification testing": "<YOUR_TEAMS_CHANNEL_ID_NOTIFICATION_TESTING>"
+        },
+        "runAfter": {
+          "FeedbackUrl": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Team_map": {
+        "type": "Compose",
+        "inputs": {
+          "default": "00000000-0000-0000-0000-000000000002",
+          "<YOUR_TEAMS_CHANNEL_ID_PLATFORM_ALERTS>": "00000000-0000-0000-0000-000000000003",
+          "<YOUR_TEAMS_CHANNEL_ID_NOTIFICATION_TESTING>": "00000000-0000-0000-0000-000000000004"
+        },
+        "runAfter": {
+          "Channel_map": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Source_value": {
+        "type": "Compose",
+        "inputs": "@trim(string(coalesce(triggerBody()?['source'], '')))",
+        "runAfter": {
+          "Team_map": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Source_bad_chars": {
+        "type": "Query",
+        "inputs": {
+          "from": "@range(0, length(outputs('Source_value')))",
+          "where": "@not(contains('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-', substring(outputs('Source_value'), item(), 1)))"
+        },
+        "runAfter": {
+          "Source_value": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Source_is_valid": {
+        "type": "Compose",
+        "inputs": "@and(equals(string(triggerBody()?['source']), triggerBody()?['source']), greaterOrEquals(length(outputs('Source_value')), 1), lessOrEquals(length(outputs('Source_value')), 64), equals(length(body('Source_bad_chars')), 0))",
+        "runAfter": {
+          "Source_bad_chars": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Template_version": {
+        "type": "Compose",
+        "inputs": "v1",
+        "runAfter": {
+          "Source_is_valid": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Table_name": {
+        "type": "Compose",
+        "inputs": "alertdispatchstate",
+        "runAfter": {
+          "Template_version": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Mode": {
+        "type": "Compose",
+        "inputs": "@if(equals(triggerBody()?['kind'], 'request_update'), 'update', if(equals(triggerBody()?['kind'], 'feedback'), 'feedback', if(equals(triggerBody()?['kind'], 'incident'), 'incident', if(empty(trim(string(coalesce(triggerBody()?['title'], '')))), 'card', 'template'))))",
+        "runAfter": {
+          "Table_name": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Alert_flow": {
+        "type": "Compose",
+        "inputs": "@and(equals(outputs('Mode'), 'template'), equals(triggerBody()?['kind'], 'alert'))",
+        "runAfter": {
+          "Mode": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Is_channel_ok": {
+        "type": "Compose",
+        "inputs": "@and(equals(string(triggerBody()?['channel']), triggerBody()?['channel']), contains(outputs('Channel_map'), string(coalesce(triggerBody()?['channel'], ''))))",
+        "runAfter": {
+          "Alert_flow": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Is_card_ok": {
+        "type": "Compose",
+        "inputs": "@and(and(not(equals(string(triggerBody()?['card']), triggerBody()?['card'])), startsWith(string(triggerBody()?['card']), '{')), not(equals(string(triggerBody()?['card']), '{}')))",
+        "runAfter": {
+          "Is_channel_ok": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Is_title_ok": {
+        "type": "Compose",
+        "inputs": "@equals(string(triggerBody()?['title']), triggerBody()?['title'])",
+        "runAfter": {
+          "Is_card_ok": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Is_kind_ok": {
+        "type": "Compose",
+        "inputs": "@contains(createArray('request', 'alert'), string(coalesce(triggerBody()?['kind'], '')))",
+        "runAfter": {
+          "Is_title_ok": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Is_optional_ok": {
+        "type": "Compose",
+        "inputs": "@and(if(not(empty(string(coalesce(triggerBody()?['requester'], '')))), equals(string(triggerBody()?['requester']), triggerBody()?['requester']), true), if(not(empty(string(coalesce(triggerBody()?['status'], '')))), equals(string(triggerBody()?['status']), triggerBody()?['status']), true))",
+        "runAfter": {
+          "Is_kind_ok": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Is_alert_ok": {
+        "type": "Compose",
+        "inputs": "@if(equals(triggerBody()?['kind'], 'alert'), and(contains(createArray('critical', 'high', 'medium', 'low'), string(coalesce(triggerBody()?['severity'], ''))), equals(string(triggerBody()?['severity']), triggerBody()?['severity']), equals(string(triggerBody()?['platform']), triggerBody()?['platform']), not(empty(trim(string(triggerBody()?['platform']))))), true)",
+        "runAfter": {
+          "Is_optional_ok": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Alert_id_value": {
+        "type": "Compose",
+        "inputs": "@string(coalesce(triggerBody()?['alert_id'], ''))",
+        "runAfter": {
+          "Is_alert_ok": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Alert_id_bad_chars": {
+        "type": "Query",
+        "inputs": {
+          "from": "@range(0, min(length(outputs('Alert_id_value')), 200))",
+          "where": "@not(contains('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._:/-', substring(outputs('Alert_id_value'), item(), 1)))"
+        },
+        "runAfter": {
+          "Alert_id_value": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Is_alert_id_ok": {
+        "type": "Compose",
+        "inputs": "@if(outputs('Alert_flow'), and(equals(string(triggerBody()?['alert_id']), triggerBody()?['alert_id']), greaterOrEquals(length(outputs('Alert_id_value')), 1), lessOrEquals(length(outputs('Alert_id_value')), 128), equals(length(body('Alert_id_bad_chars')), 0)), true)",
+        "runAfter": {
+          "Alert_id_bad_chars": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Alert_status": {
+        "type": "Compose",
+        "inputs": "@if(outputs('Alert_flow'), if(not(empty(string(coalesce(triggerBody()?['status'], '')))), string(triggerBody()?['status']), 'open'), '')",
+        "runAfter": {
+          "Is_alert_id_ok": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Is_alert_status_ok": {
+        "type": "Compose",
+        "inputs": "@if(outputs('Alert_flow'), if(not(empty(string(coalesce(triggerBody()?['status'], '')))), and(equals(string(triggerBody()?['status']), triggerBody()?['status']), contains(createArray('open', 'closed'), string(triggerBody()?['status']))), true), true)",
+        "runAfter": {
+          "Alert_status": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Is_link_ok": {
+        "type": "Compose",
+        "inputs": "@if(not(empty(string(coalesce(triggerBody()?['link'], '')))), and(equals(string(triggerBody()?['link']), triggerBody()?['link']), startsWith(string(triggerBody()?['link']), 'https://')), true)",
+        "runAfter": {
+          "Is_alert_status_ok": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Fields_bad_items": {
+        "type": "Query",
+        "inputs": {
+          "from": "@if(and(not(equals(string(triggerBody()?['fields']), triggerBody()?['fields'])), startsWith(string(triggerBody()?['fields']), '[')), triggerBody()?['fields'], json('[]'))",
+          "where": "@if(and(not(equals(string(item()), item())), startsWith(string(item()), '{')), not(and(equals(string(item()?['name']), item()?['name']), equals(string(item()?['value']), item()?['value']))), true)"
+        },
+        "runAfter": {
+          "Is_link_ok": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Is_fields_ok": {
+        "type": "Compose",
+        "inputs": "@if(and(not(equals(string(triggerBody()?['fields']), triggerBody()?['fields'])), startsWith(string(triggerBody()?['fields']), '[')), equals(length(body('Fields_bad_items')), 0), not(not(empty(string(coalesce(triggerBody()?['fields'], ''))))))",
+        "runAfter": {
+          "Fields_bad_items": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Is_ado_url_ok": {
+        "type": "Compose",
+        "inputs": "@if(not(empty(string(coalesce(triggerBody()?['ado_url'], '')))), and(equals(string(triggerBody()?['ado_url']), triggerBody()?['ado_url']), startsWith(string(triggerBody()?['ado_url']), 'https://dev.azure.com/'), lessOrEquals(length(string(triggerBody()?['ado_url'])), 300), not(contains(string(triggerBody()?['ado_url']), ' '))), true)",
+        "runAfter": {
+          "Is_fields_ok": [
+            "Succeeded"
+          ]
+        }
+      },
+      "ServiceNow_hosts": {
+        "type": "Compose",
+        "inputs": [
+          "https://your-instance.service-now.com/"
+        ],
+        "runAfter": {
+          "Is_feedback_ok": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Incident_url_value": {
+        "type": "Compose",
+        "inputs": "@string(coalesce(triggerBody()?['incident_url'], ''))",
+        "runAfter": {
+          "ServiceNow_hosts": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Incident_url_bad_chars": {
+        "type": "Query",
+        "inputs": {
+          "from": "@range(0, min(length(outputs('Incident_url_value')), 600))",
+          "where": "@not(contains('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._:/-?=%&', substring(outputs('Incident_url_value'), item(), 1)))"
+        },
+        "runAfter": {
+          "Incident_url_value": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Incident_host_matches": {
+        "type": "Query",
+        "inputs": {
+          "from": "@outputs('ServiceNow_hosts')",
+          "where": "@startsWith(outputs('Incident_url_value'), item())"
+        },
+        "runAfter": {
+          "Incident_url_bad_chars": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Incident_number_value": {
+        "type": "Compose",
+        "inputs": "@string(coalesce(triggerBody()?['incident'], ''))",
+        "runAfter": {
+          "Incident_host_matches": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Incident_number_bad_digits": {
+        "type": "Query",
+        "inputs": {
+          "from": "@if(greater(length(outputs('Incident_number_value')), 3), range(3, sub(min(length(outputs('Incident_number_value')), 40), 3)), json('[]'))",
+          "where": "@not(contains('0123456789', substring(outputs('Incident_number_value'), item(), 1)))"
+        },
+        "runAfter": {
+          "Incident_number_value": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Incident_state_value": {
+        "type": "Compose",
+        "inputs": "@replace(replace(replace(trim(string(coalesce(triggerBody()?['state'], ''))), '&', '&amp;'), '<', '&lt;'), '>', '&gt;')",
+        "runAfter": {
+          "Incident_number_bad_digits": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Is_incident_ok": {
+        "type": "Compose",
+        "inputs": "@and(equals(string(triggerBody()?['alert_id']), triggerBody()?['alert_id']), greaterOrEquals(length(outputs('Alert_id_value')), 1), lessOrEquals(length(outputs('Alert_id_value')), 128), equals(length(body('Alert_id_bad_chars')), 0), equals(string(triggerBody()?['incident']), triggerBody()?['incident']), startsWith(outputs('Incident_number_value'), 'INC'), greaterOrEquals(length(outputs('Incident_number_value')), 4), lessOrEquals(length(outputs('Incident_number_value')), 23), equals(length(body('Incident_number_bad_digits')), 0), equals(string(triggerBody()?['incident_url']), triggerBody()?['incident_url']), lessOrEquals(length(outputs('Incident_url_value')), 500), greater(length(body('Incident_host_matches')), 0), equals(length(body('Incident_url_bad_chars')), 0), equals(string(triggerBody()?['state']), triggerBody()?['state']), greaterOrEquals(length(trim(string(triggerBody()?['state']))), 1), lessOrEquals(length(string(triggerBody()?['state'])), 40))",
+        "runAfter": {
+          "Incident_state_value": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Request_is_valid": {
+        "type": "Compose",
+        "inputs": "@if(equals(outputs('Mode'), 'incident'), and(outputs('Source_is_valid'), outputs('Is_incident_ok')), if(equals(outputs('Mode'), 'feedback'), and(outputs('Source_is_valid'), outputs('Is_feedback_ok')), if(equals(outputs('Mode'), 'update'), and(outputs('Source_is_valid'), outputs('Is_update_ok')), and(outputs('Is_channel_ok'), outputs('Source_is_valid'), if(equals(outputs('Mode'), 'card'), outputs('Is_card_ok'), and(outputs('Is_title_ok'), outputs('Is_kind_ok'), outputs('Is_optional_ok'), outputs('Is_alert_ok'), outputs('Is_alert_id_ok'), outputs('Is_alert_status_ok'), outputs('Is_link_ok'), outputs('Is_fields_ok'), outputs('Is_ado_url_ok'), outputs('Is_glance_ok')))))))",
+        "runAfter": {
+          "Is_incident_ok": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Rejection_reason": {
+        "type": "Compose",
+        "inputs": "@if(equals(outputs('Mode'), 'incident'), if(not(outputs('Source_is_valid')), 'source is missing or not a valid identifier', 'incident needs alert_id (1-128 chars from A-Z a-z 0-9 . _ : / -), incident (INC and 1-20 digits), incident_url (https URL on a host in ServiceNow_hosts, max 500 chars) and state (string, 1-40 chars)'), if(equals(outputs('Mode'), 'feedback'), if(not(outputs('Source_is_valid')), 'source is missing or not a valid identifier', 'feedback needs alert_id (1-128 chars from A-Z a-z 0-9 . _ : / -), resolution (not_needed or useful), resolved_by (1-100 chars) and resolved_utc (UTC time)'), if(equals(outputs('Mode'), 'update'), if(not(outputs('Source_is_valid')), 'source is missing or not a valid identifier', 'request_update needs ado_id (1-10 digits) and ado_state (string, 1-50 chars)'), if(not(outputs('Is_channel_ok')), 'channel is missing or not a configured channel name', if(not(outputs('Source_is_valid')), 'source is missing or not a valid identifier', if(equals(outputs('Mode'), 'card'), 'title is missing and card is missing or not an object', if(not(outputs('Is_title_ok')), 'title must be a string', if(not(outputs('Is_kind_ok')), 'kind must be request or alert', if(not(outputs('Is_optional_ok')), 'requester and status must be strings', if(not(outputs('Is_alert_ok')), 'alert needs a valid severity and a string platform', if(not(outputs('Is_alert_id_ok')), 'alert_id is required: 1-128 chars from A-Z a-z 0-9 . _ : / -', if(not(outputs('Is_alert_status_ok')), 'alert status must be open or closed', if(not(outputs('Is_link_ok')), 'link must be an https URL', if(not(outputs('Is_fields_ok')), 'fields must be an array of name/value strings', if(not(outputs('Is_ado_url_ok')), 'ado_url must be a dev.azure.com https URL without spaces, max 300 chars', if(not(outputs('Is_glance_ok')), 'template glance needs kind alert, audience mc-action, mc-fyi, platform or test, a string ask, an optional https runbook_url (max 500 chars, no spaces), an optional https data_url (max 4000 chars, no spaces), and facts/details as name/value strings', 'request is invalid'))))))))))))))))",
+        "runAfter": {
+          "Request_is_valid": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Init_Row_state": {
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "Row_state",
+              "type": "string",
+              "value": "none"
+            }
+          ]
+        },
+        "runAfter": {
+          "Rejection_reason": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Init_Row_status": {
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "Row_status",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "runAfter": {
+          "Init_Row_state": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Init_Row_message_id": {
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "Row_message_id",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "runAfter": {
+          "Init_Row_status": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Init_Row_opened_utc": {
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "Row_opened_utc",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "runAfter": {
+          "Init_Row_message_id": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Init_Row_entity": {
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "Row_entity",
+              "type": "object",
+              "value": {}
+            }
+          ]
+        },
+        "runAfter": {
+          "Init_Row_input": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Table_partition_key": {
+        "type": "Compose",
+        "inputs": "@if(equals(outputs('Mode'), 'update'), 'ado', replace(string(coalesce(triggerBody()?['channel'], '')), ' ', '_'))",
+        "runAfter": {
+          "Init_Row_entity": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Table_row_key": {
+        "type": "Compose",
+        "inputs": "@if(equals(outputs('Mode'), 'update'), concat('ado:', outputs('Ado_id_value')), replace(outputs('Alert_id_value'), '/', '~'))",
+        "runAfter": {
+          "Table_partition_key": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Needs_lookup": {
+        "type": "If",
+        "expression": {
+          "equals": [
+            "@and(outputs('Request_is_valid'), or(outputs('Alert_flow'), equals(outputs('Mode'), 'update')))",
+            true
+          ]
+        },
+        "actions": {
+          "Get_alert_row": {
+            "type": "ServiceProvider",
+            "inputs": {
+              "parameters": {
+                "tableName": "@outputs('Table_name')",
+                "partitionKey": "@outputs('Table_partition_key')",
+                "rowKey": "@outputs('Table_row_key')"
+              },
+              "serviceProviderConfiguration": {
+                "connectionName": "azureTables",
+                "operationId": "getEntity",
+                "serviceProviderId": "/serviceProviders/AzureTables"
+              }
+            }
+          },
+          "Row_found_state": {
+            "type": "SetVariable",
+            "inputs": {
+              "name": "Row_state",
+              "value": "found"
+            },
+            "runAfter": {
+              "Get_alert_row": [
+                "Succeeded"
+              ]
+            }
+          },
+          "Row_found_status": {
+            "type": "SetVariable",
+            "inputs": {
+              "name": "Row_status",
+              "value": "@{coalesce(body('Get_alert_row')?['Status'], '')}"
+            },
+            "runAfter": {
+              "Row_found_state": [
+                "Succeeded"
+              ]
+            }
+          },
+          "Row_found_message": {
+            "type": "SetVariable",
+            "inputs": {
+              "name": "Row_message_id",
+              "value": "@{coalesce(body('Get_alert_row')?['MessageId'], '')}"
+            },
+            "runAfter": {
+              "Row_found_status": [
+                "Succeeded"
+              ]
+            }
+          },
+          "Row_found_opened": {
+            "type": "SetVariable",
+            "inputs": {
+              "name": "Row_opened_utc",
+              "value": "@{coalesce(body('Get_alert_row')?['OpenedUtc'], '')}"
+            },
+            "runAfter": {
+              "Row_found_message": [
+                "Succeeded"
+              ]
+            }
+          },
+          "Row_lookup_failed": {
+            "type": "SetVariable",
+            "inputs": {
+              "name": "Row_state",
+              "value": "@if(or(contains(toLower(concat(string(actions('Get_alert_row')?['outputs']), string(actions('Get_alert_row')?['error']))), '404'), contains(toLower(concat(string(actions('Get_alert_row')?['outputs']), string(actions('Get_alert_row')?['error']))), 'notfound'), contains(toLower(concat(string(actions('Get_alert_row')?['outputs']), string(actions('Get_alert_row')?['error']))), 'not found')), 'missing', 'error')"
+            },
+            "runAfter": {
+              "Get_alert_row": [
+                "Failed",
+                "TimedOut"
+              ]
+            }
+          },
+          "Row_found_channel": {
+            "type": "SetVariable",
+            "inputs": {
+              "name": "Row_channel_id",
+              "value": "@{coalesce(body('Get_alert_row')?['ChannelId'], '')}"
+            },
+            "runAfter": {
+              "Row_found_opened": [
+                "Succeeded"
+              ]
+            }
+          },
+          "Row_found_input": {
+            "type": "SetVariable",
+            "inputs": {
+              "name": "Row_input",
+              "value": "@{coalesce(body('Get_alert_row')?['InputJson'], '')}"
+            },
+            "runAfter": {
+              "Row_found_channel": [
+                "Succeeded"
+              ]
+            }
+          }
+        },
+        "else": {
+          "actions": {}
+        },
+        "runAfter": {
+          "Table_row_key": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Needs_feedback_lookup": {
+        "type": "If",
+        "expression": {
+          "equals": [
+            "@and(outputs('Request_is_valid'), or(equals(outputs('Mode'), 'feedback'), equals(outputs('Mode'), 'incident')))",
+            true
+          ]
+        },
+        "actions": {
+          "Query_feedback_row": {
+            "type": "ServiceProvider",
+            "inputs": {
+              "parameters": {
+                "tableName": "@outputs('Table_name')",
+                "filter": "RowKey eq '@{outputs('Table_row_key')}'"
+              },
+              "serviceProviderConfiguration": {
+                "connectionName": "azureTables",
+                "operationId": "queryEntities",
+                "serviceProviderId": "/serviceProviders/AzureTables"
+              }
+            }
+          },
+          "Feedback_row_entity": {
+            "type": "SetVariable",
+            "inputs": {
+              "name": "Row_entity",
+              "value": "@coalesce(first(json(string(coalesce(body('Query_feedback_row')?['entities'], '[]')))), json('{}'))"
+            },
+            "runAfter": {
+              "Query_feedback_row": [
+                "Succeeded"
+              ]
+            }
+          },
+          "Feedback_row_state": {
+            "type": "SetVariable",
+            "inputs": {
+              "name": "Row_state",
+              "value": "@if(greater(length(json(string(coalesce(body('Query_feedback_row')?['entities'], '[]')))), 1), 'error', if(empty(variables('Row_entity')), 'missing', 'found'))"
+            },
+            "runAfter": {
+              "Feedback_row_entity": [
+                "Succeeded"
+              ]
+            }
+          },
+          "Feedback_row_status": {
+            "type": "SetVariable",
+            "inputs": {
+              "name": "Row_status",
+              "value": "@{coalesce(variables('Row_entity')?['Status'], '')}"
+            },
+            "runAfter": {
+              "Feedback_row_state": [
+                "Succeeded"
+              ]
+            }
+          },
+          "Feedback_row_message": {
+            "type": "SetVariable",
+            "inputs": {
+              "name": "Row_message_id",
+              "value": "@{coalesce(variables('Row_entity')?['MessageId'], '')}"
+            },
+            "runAfter": {
+              "Feedback_row_status": [
+                "Succeeded"
+              ]
+            }
+          },
+          "Feedback_row_channel": {
+            "type": "SetVariable",
+            "inputs": {
+              "name": "Row_channel_id",
+              "value": "@{coalesce(variables('Row_entity')?['ChannelId'], '')}"
+            },
+            "runAfter": {
+              "Feedback_row_message": [
+                "Succeeded"
+              ]
+            }
+          },
+          "Feedback_lookup_failed": {
+            "type": "SetVariable",
+            "inputs": {
+              "name": "Row_state",
+              "value": "error"
+            },
+            "runAfter": {
+              "Query_feedback_row": [
+                "Failed",
+                "TimedOut"
+              ]
+            }
+          }
+        },
+        "else": {
+          "actions": {}
+        },
+        "runAfter": {
+          "Needs_lookup": [
+            "Succeeded",
+            "Failed",
+            "TimedOut",
+            "Skipped"
+          ]
+        }
+      },
+      "Alert_action": {
+        "type": "Compose",
+        "inputs": "@if(equals(variables('Row_state'), 'error'), 'error', if(equals(outputs('Mode'), 'incident'), if(equals(variables('Row_state'), 'found'), 'incident_note', 'incident_no_card'), if(equals(outputs('Mode'), 'feedback'), if(not(equals(variables('Row_state'), 'found')), 'feedback_no_card', if(equals(string(triggerBody()?['resolution']), 'useful'), if(contains(string(coalesce(variables('Row_entity')?['UsefulBy'], '')), concat('|', outputs('Feedback_person'), '|')), 'feedback_useful_repeat', 'feedback_useful'), if(equals(variables('Row_status'), 'resolved_user'), 'feedback_already_resolved', 'feedback_resolved'))), if(equals(outputs('Mode'), 'update'), if(equals(variables('Row_state'), 'found'), if(equals(toLower(variables('Row_status')), toLower(outputs('Ado_state_value'))), 'unchanged', 'state_updated'), 'no_card'), if(and(equals(variables('Row_state'), 'found'), equals(variables('Row_status'), 'resolved_user')), 'ignored_resolved', if(equals(outputs('Alert_status'), 'closed'), if(and(equals(variables('Row_state'), 'found'), equals(variables('Row_status'), 'open')), 'closed', 'closed_unmatched'), if(and(equals(variables('Row_state'), 'found'), equals(variables('Row_status'), 'open')), 'updated', 'opened')))))))",
+        "runAfter": {
+          "Needs_feedback_lookup": [
+            "Succeeded",
+            "Failed",
+            "TimedOut",
+            "Skipped"
+          ]
+        }
+      },
+      "Alert_rows_base": {
+        "type": "Compose",
+        "inputs": [
+          {
+            "name": "Alert ID",
+            "value": "@{if(outputs('Alert_flow'), outputs('Alert_id_value'), '')}"
+          },
+          {
+            "name": "Closed (UTC)",
+            "value": "@{if(and(outputs('Alert_flow'), equals(outputs('Alert_status'), 'closed')), utcNow('yyyy-MM-dd HH:mm'), '')}"
+          },
+          {
+            "name": "Duration",
+            "value": "@{if(and(outputs('Alert_flow'), equals(outputs('Alert_status'), 'closed')), if(empty(variables('Row_opened_utc')), '', concat(string(div(sub(ticks(utcNow()), ticks(variables('Row_opened_utc'))), 600000000)), ' min')), '')}"
+          },
+          {
+            "name": "Note",
+            "value": "@{if(equals(outputs('Alert_action'), 'closed_unmatched'), 'No matching open alert', if(equals(outputs('Alert_action'), 'updated'), 'Still firing (update)', ''))}"
+          }
+        ],
+        "runAfter": {
+          "Alert_action": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Alert_rows_filtered": {
+        "type": "Query",
+        "inputs": {
+          "from": "@outputs('Alert_rows_base')",
+          "where": "@not(empty(item()['value']))"
+        },
+        "runAfter": {
+          "Alert_rows_base": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Card_input_request": {
+        "type": "Compose",
+        "inputs": {
+          "kind": "@{trim(take(string(coalesce(triggerBody()?['kind'], '')), 10))}",
+          "title": "@{trim(take(string(coalesce(triggerBody()?['title'], '')), 150))}",
+          "requester": "@{trim(take(string(coalesce(triggerBody()?['requester'], '')), 100))}",
+          "status": "@{if(outputs('Alert_flow'), if(equals(outputs('Alert_status'), 'closed'), 'Closed', if(equals(outputs('Alert_action'), 'updated'), 'Open (update)', 'Open')), trim(take(string(coalesce(triggerBody()?['status'], '')), 100)))}",
+          "severity": "@{if(equals(triggerBody()?['kind'], 'alert'), trim(take(string(coalesce(triggerBody()?['severity'], '')), 10)), '')}",
+          "platform": "@{if(equals(triggerBody()?['kind'], 'alert'), trim(take(string(coalesce(triggerBody()?['platform'], '')), 100)), '')}",
+          "link": "@{if(equals(triggerBody()?['kind'], 'alert'), string(coalesce(triggerBody()?['link'], '')), '')}",
+          "source": "@outputs('Source_value')",
+          "fields": "@if(and(not(equals(string(triggerBody()?['fields']), triggerBody()?['fields'])), startsWith(string(triggerBody()?['fields']), '[')), take(triggerBody()?['fields'], 10), json('[]'))",
+          "run_url": "",
+          "ado_url": "@{if(not(empty(string(coalesce(triggerBody()?['ado_url'], '')))), string(coalesce(triggerBody()?['ado_url'], '')), '')}"
+        },
+        "runAfter": {
+          "Alert_rows_filtered": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Card_input_rejection": {
+        "type": "Compose",
+        "inputs": {
+          "kind": "alert",
+          "title": "Alert Dispatcher rejected a request",
+          "requester": "",
+          "status": "",
+          "severity": "high",
+          "platform": "Alert Dispatcher",
+          "link": "",
+          "source": "wf-alert-dispatcher",
+          "fields": [
+            {
+              "name": "Reason",
+              "value": "@outputs('Rejection_reason')"
+            },
+            {
+              "name": "Caller source",
+              "value": "@{if(outputs('Source_is_valid'), outputs('Source_value'), '<invalid or missing source>')}"
+            },
+            {
+              "name": "Channel sent",
+              "value": "@{if(contains(outputs('Channel_map'), string(coalesce(triggerBody()?['channel'], ''))), triggerBody()?['channel'], if(empty(trim(string(coalesce(triggerBody()?['channel'], '')))), '<missing>', '<unrecognized channel>'))}"
+            },
+            {
+              "name": "Run",
+              "value": "@{workflow()['run']['name']}"
+            }
+          ],
+          "run_url": "https://portal.azure.com/#view/Microsoft_Azure_EMA/WorkflowMenuBlade/~/runHistory/resourceId/%2Fsubscriptions%2F00000000-0000-0000-0000-000000000005%2FresourceGroups%2F<RESOURCE_GROUP>%2Fproviders%2FMicrosoft.Web%2Fsites%2F<LOGIC_APP_HOST>%2Fworkflows%2Fwf-alert-dispatcher",
+          "ado_url": ""
+        },
+        "runAfter": {
+          "Card_input_request": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Card_input": {
+        "type": "Compose",
+        "inputs": "@if(outputs('Request_is_valid'), if(equals(outputs('Mode'), 'update'), outputs('Card_input_update'), outputs('Card_input_request')), outputs('Card_input_rejection'))",
+        "runAfter": {
+          "Card_input_update": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Card_facts_base": {
+        "type": "Compose",
+        "inputs": [
+          {
+            "title": "Severity",
+            "value": "@{toUpper(string(coalesce(outputs('Card_input')?['severity'], '')))}"
+          },
+          {
+            "title": "Platform",
+            "value": "@{coalesce(outputs('Card_input')?['platform'], '')}"
+          },
+          {
+            "title": "Status",
+            "value": "@{if(equals(outputs('Card_input')?['kind'], 'request'), '', coalesce(outputs('Card_input')?['status'], ''))}"
+          }
+        ],
+        "runAfter": {
+          "Card_input": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Card_facts_filtered": {
+        "type": "Query",
+        "inputs": {
+          "from": "@outputs('Card_facts_base')",
+          "where": "@not(empty(item()['value']))"
+        },
+        "runAfter": {
+          "Card_facts_base": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Field_facts": {
+        "type": "Select",
+        "inputs": {
+          "from": "@range(0, add(if(outputs('Request_is_valid'), length(body('Alert_rows_filtered')), 0), length(coalesce(outputs('Card_input')?['fields'], json('[]')))))",
+          "select": {
+            "title": "@{trim(take(string(coalesce(if(less(item(), if(outputs('Request_is_valid'), length(body('Alert_rows_filtered')), 0)), body('Alert_rows_filtered')[item()], coalesce(outputs('Card_input')?['fields'], json('[]'))[sub(item(), if(outputs('Request_is_valid'), length(body('Alert_rows_filtered')), 0))])?['name'], '')), 60))}",
+            "value": "@{trim(take(string(coalesce(if(less(item(), if(outputs('Request_is_valid'), length(body('Alert_rows_filtered')), 0)), body('Alert_rows_filtered')[item()], coalesce(outputs('Card_input')?['fields'], json('[]'))[sub(item(), if(outputs('Request_is_valid'), length(body('Alert_rows_filtered')), 0))])?['value'], '')), 300))}"
+          }
+        },
+        "runAfter": {
+          "Card_facts_filtered": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Card_facts": {
+        "type": "Select",
+        "inputs": {
+          "from": "@range(0, add(length(body('Card_facts_filtered')), length(body('Field_facts'))))",
+          "select": "@if(less(item(), length(body('Card_facts_filtered'))), body('Card_facts_filtered')[item()], body('Field_facts')[sub(item(), length(body('Card_facts_filtered')))])"
+        },
+        "runAfter": {
+          "Field_facts": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Action_candidates": {
+        "type": "Compose",
+        "inputs": [
+          {
+            "title": "Open in ADO",
+            "url": "@{coalesce(outputs('Card_input')?['ado_url'], '')}"
+          },
+          {
+            "title": "Source",
+            "url": "@{coalesce(outputs('Card_input')?['link'], '')}"
+          },
+          {
+            "title": "View run history",
+            "url": "@{coalesce(outputs('Card_input')?['run_url'], '')}"
+          }
+        ],
+        "runAfter": {
+          "Card_facts": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Card_actions_filtered": {
+        "type": "Query",
+        "inputs": {
+          "from": "@outputs('Action_candidates')",
+          "where": "@not(empty(item()['url']))"
+        },
+        "runAfter": {
+          "Action_candidates": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Card_actions": {
+        "type": "Select",
+        "inputs": {
+          "from": "@body('Card_actions_filtered')",
+          "select": {
+            "type": "Action.OpenUrl",
+            "title": "@item()['title']",
+            "url": "@item()['url']"
+          }
+        },
+        "runAfter": {
+          "Card_actions_filtered": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Final_card": {
+        "type": "Compose",
+        "inputs": "@if(equals(outputs('Mode'), 'template'), outputs('Build_card'), triggerBody()?['card'])",
+        "runAfter": {
+          "Build_card": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Is_request_valid": {
+        "type": "If",
+        "expression": {
+          "equals": [
+            "@outputs('Request_is_valid')",
+            true
+          ]
+        },
+        "actions": {
+          "Is_update_flow": {
+            "type": "If",
+            "expression": {
+              "or": [
+                {
+                  "equals": [
+                    "@outputs('Mode')",
+                    "update"
+                  ]
+                },
+                {
+                  "equals": [
+                    "@outputs('Mode')",
+                    "feedback"
+                  ]
+                },
+                {
+                  "equals": [
+                    "@outputs('Mode')",
+                    "incident"
+                  ]
+                }
+              ]
+            },
+            "actions": {
+              "Update_lifecycle": {
+                "type": "Switch",
+                "expression": "@outputs('Alert_action')",
+                "default": {
+                  "actions": {
+                    "Respond_update_state_502": {
+                      "type": "Response",
+                      "kind": "Http",
+                      "inputs": {
+                        "statusCode": 502,
+                        "body": {
+                          "error": "Request card state lookup failed. Check the wf-alert-dispatcher run history."
+                        }
+                      }
+                    }
+                  }
+                },
+                "cases": {
+                  "State_updated": {
+                    "actions": {
+                      "Update_request_card": {
+                        "type": "ApiConnection",
+                        "inputs": {
+                          "host": {
+                            "connection": {
+                              "referenceName": "teams"
+                            }
+                          },
+                          "method": "post",
+                          "body": {
+                            "messageId": "@variables('Row_message_id')",
+                            "recipient": {
+                              "groupId": "@coalesce(outputs('Team_map')?[variables('Row_channel_id')], outputs('Team_map')['default'])",
+                              "channelId": "@variables('Row_channel_id')"
+                            },
+                            "messageBody": "@{string(outputs('Build_card'))}"
+                          },
+                          "path": "/v1.0/teams/conversation/updateAdaptivecard/poster/Flow bot/location/@{encodeURIComponent('Channel')}"
+                        }
+                      },
+                      "Respond_state_updated": {
+                        "type": "Response",
+                        "kind": "Http",
+                        "inputs": {
+                          "statusCode": 200,
+                          "body": {
+                            "status": "updated",
+                            "requestAction": "state_updated",
+                            "source": "@{outputs('Source_value')}",
+                            "adoId": "@{outputs('Ado_id_value')}",
+                            "adoState": "@{outputs('Ado_state_value')}",
+                            "teamsMessageId": "@{variables('Row_message_id')}"
+                          }
+                        },
+                        "runAfter": {
+                          "Update_request_card": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Respond_state_updated_502": {
+                        "type": "Response",
+                        "kind": "Http",
+                        "inputs": {
+                          "statusCode": 502,
+                          "body": {
+                            "error": "Teams card update failed. Check the wf-alert-dispatcher run history."
+                          }
+                        },
+                        "runAfter": {
+                          "Update_request_card": [
+                            "Failed",
+                            "TimedOut"
+                          ]
+                        }
+                      },
+                      "Save_request_state": {
+                        "type": "ServiceProvider",
+                        "inputs": {
+                          "parameters": {
+                            "tableName": "@outputs('Table_name')",
+                            "entity": {
+                              "PartitionKey": "@{outputs('Table_partition_key')}",
+                              "RowKey": "@{outputs('Table_row_key')}",
+                              "ChannelId": "@{variables('Row_channel_id')}",
+                              "MessageId": "@{variables('Row_message_id')}",
+                              "Status": "@{outputs('Ado_state_value')}",
+                              "OpenedUtc": "@{variables('Row_opened_utc')}",
+                              "Source": "@{trim(take(string(coalesce(outputs('Row_input_obj')?['source'], '')), 64))}",
+                              "InputJson": "@{variables('Row_input')}",
+                              "UpdatedUtc": "@{utcNow()}"
+                            },
+                            "partitionKey": "@outputs('Table_partition_key')",
+                            "rowKey": "@outputs('Table_row_key')"
+                          },
+                          "serviceProviderConfiguration": {
+                            "connectionName": "azureTables-2",
+                            "operationId": "upsertEntity",
+                            "serviceProviderId": "/serviceProviders/AzureTables"
+                          }
+                        },
+                        "runAfter": {
+                          "Respond_state_updated": [
+                            "Succeeded"
+                          ]
+                        }
+                      }
+                    },
+                    "case": "state_updated"
+                  },
+                  "Unchanged": {
+                    "actions": {
+                      "Respond_unchanged": {
+                        "type": "Response",
+                        "kind": "Http",
+                        "inputs": {
+                          "statusCode": 200,
+                          "body": {
+                            "status": "skipped",
+                            "requestAction": "unchanged",
+                            "source": "@{outputs('Source_value')}",
+                            "adoId": "@{outputs('Ado_id_value')}",
+                            "adoState": "@{outputs('Ado_state_value')}"
+                          }
+                        }
+                      }
+                    },
+                    "case": "unchanged"
+                  },
+                  "No_card": {
+                    "actions": {
+                      "Respond_no_card": {
+                        "type": "Response",
+                        "kind": "Http",
+                        "inputs": {
+                          "statusCode": 200,
+                          "body": {
+                            "status": "skipped",
+                            "requestAction": "no_card",
+                            "source": "@{outputs('Source_value')}",
+                            "adoId": "@{outputs('Ado_id_value')}",
+                            "adoState": "@{outputs('Ado_state_value')}"
+                          }
+                        }
+                      }
+                    },
+                    "case": "no_card"
+                  },
+                  "Feedback_resolved": {
+                    "actions": {
+                      "Feedback_reply_resolved": {
+                        "type": "ApiConnection",
+                        "inputs": {
+                          "host": {
+                            "connection": {
+                              "referenceName": "teams"
+                            }
+                          },
+                          "method": "post",
+                          "body": {
+                            "body": {
+                              "content": "Resolved as Not needed by @{outputs('Feedback_name')}, @{outputs('Feedback_time_text')} PT",
+                              "contentType": "html"
+                            }
+                          },
+                          "path": "/v2/beta/teams/@{encodeURIComponent(coalesce(outputs('Team_map')?[variables('Row_channel_id')], outputs('Team_map')['default']))}/channels/@{encodeURIComponent(variables('Row_channel_id'))}/messages/@{encodeURIComponent(variables('Row_message_id'))}/replies"
+                        }
+                      },
+                      "Feedback_save_resolved": {
+                        "type": "ServiceProvider",
+                        "inputs": {
+                          "parameters": {
+                            "tableName": "@outputs('Table_name')",
+                            "entity": {
+                              "PartitionKey": "@{variables('Row_entity')?['PartitionKey']}",
+                              "RowKey": "@{outputs('Table_row_key')}",
+                              "ChannelId": "@{variables('Row_channel_id')}",
+                              "MessageId": "@{variables('Row_message_id')}",
+                              "Status": "resolved_user",
+                              "OpenedUtc": "@{coalesce(variables('Row_entity')?['OpenedUtc'], '')}",
+                              "Source": "@{coalesce(variables('Row_entity')?['Source'], '')}",
+                              "ClosedUtc": "@{coalesce(variables('Row_entity')?['ClosedUtc'], '')}",
+                              "UsefulBy": "@{coalesce(variables('Row_entity')?['UsefulBy'], '')}",
+                              "ResolvedBy": "@{outputs('Feedback_person')}",
+                              "ResolvedUtc": "@{utcNow()}"
+                            },
+                            "partitionKey": "@variables('Row_entity')?['PartitionKey']",
+                            "rowKey": "@outputs('Table_row_key')"
+                          },
+                          "serviceProviderConfiguration": {
+                            "connectionName": "azureTables",
+                            "operationId": "upsertEntity",
+                            "serviceProviderId": "/serviceProviders/AzureTables"
+                          }
+                        },
+                        "runAfter": {
+                          "Feedback_reply_resolved": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Feedback_respond_resolved": {
+                        "type": "Response",
+                        "kind": "Http",
+                        "inputs": {
+                          "statusCode": 200,
+                          "body": {
+                            "status": "resolved",
+                            "feedbackAction": "feedback_resolved"
+                          }
+                        },
+                        "runAfter": {
+                          "Feedback_save_resolved": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Feedback_respond_resolved_502": {
+                        "type": "Response",
+                        "kind": "Http",
+                        "inputs": {
+                          "statusCode": 502,
+                          "body": {
+                            "error": "Feedback reply or row save failed. Check the wf-alert-dispatcher run history."
+                          }
+                        },
+                        "runAfter": {
+                          "Feedback_reply_resolved": [
+                            "Failed",
+                            "TimedOut"
+                          ]
+                        }
+                      },
+                      "Feedback_respond_resolved_save_502": {
+                        "type": "Response",
+                        "kind": "Http",
+                        "inputs": {
+                          "statusCode": 502,
+                          "body": {
+                            "error": "Feedback row save failed. Check the wf-alert-dispatcher run history."
+                          }
+                        },
+                        "runAfter": {
+                          "Feedback_save_resolved": [
+                            "Failed",
+                            "TimedOut"
+                          ]
+                        }
+                      }
+                    },
+                    "case": "feedback_resolved"
+                  },
+                  "Feedback_useful": {
+                    "actions": {
+                      "Feedback_reply_useful": {
+                        "type": "ApiConnection",
+                        "inputs": {
+                          "host": {
+                            "connection": {
+                              "referenceName": "teams"
+                            }
+                          },
+                          "method": "post",
+                          "body": {
+                            "body": {
+                              "content": "Marked useful by @{outputs('Feedback_name')}",
+                              "contentType": "html"
+                            }
+                          },
+                          "path": "/v2/beta/teams/@{encodeURIComponent(coalesce(outputs('Team_map')?[variables('Row_channel_id')], outputs('Team_map')['default']))}/channels/@{encodeURIComponent(variables('Row_channel_id'))}/messages/@{encodeURIComponent(variables('Row_message_id'))}/replies"
+                        }
+                      },
+                      "Query_useful_fresh": {
+                        "type": "ServiceProvider",
+                        "inputs": {
+                          "parameters": {
+                            "tableName": "@outputs('Table_name')",
+                            "filter": "RowKey eq '@{outputs('Table_row_key')}' and PartitionKey eq '@{variables('Row_entity')?['PartitionKey']}'"
+                          },
+                          "serviceProviderConfiguration": {
+                            "connectionName": "azureTables",
+                            "operationId": "queryEntities",
+                            "serviceProviderId": "/serviceProviders/AzureTables"
+                          }
+                        },
+                        "runAfter": {
+                          "Feedback_reply_useful": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Useful_fresh_row": {
+                        "type": "Compose",
+                        "inputs": "@coalesce(first(json(string(coalesce(body('Query_useful_fresh')?['entities'], '[]')))), variables('Row_entity'))",
+                        "runAfter": {
+                          "Query_useful_fresh": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Feedback_save_useful": {
+                        "type": "ServiceProvider",
+                        "inputs": {
+                          "parameters": {
+                            "tableName": "@outputs('Table_name')",
+                            "entity": {
+                              "PartitionKey": "@{variables('Row_entity')?['PartitionKey']}",
+                              "RowKey": "@{outputs('Table_row_key')}",
+                              "ChannelId": "@{coalesce(outputs('Useful_fresh_row')?['ChannelId'], variables('Row_channel_id'))}",
+                              "MessageId": "@{coalesce(outputs('Useful_fresh_row')?['MessageId'], variables('Row_message_id'))}",
+                              "Status": "@{coalesce(outputs('Useful_fresh_row')?['Status'], '')}",
+                              "OpenedUtc": "@{coalesce(outputs('Useful_fresh_row')?['OpenedUtc'], '')}",
+                              "Source": "@{coalesce(outputs('Useful_fresh_row')?['Source'], '')}",
+                              "ClosedUtc": "@{coalesce(outputs('Useful_fresh_row')?['ClosedUtc'], '')}",
+                              "ResolvedBy": "@{coalesce(outputs('Useful_fresh_row')?['ResolvedBy'], '')}",
+                              "ResolvedUtc": "@{coalesce(outputs('Useful_fresh_row')?['ResolvedUtc'], '')}",
+                              "UsefulBy": "@{if(empty(coalesce(outputs('Useful_fresh_row')?['UsefulBy'], '')), concat('|', outputs('Feedback_person'), '|'), if(contains(outputs('Useful_fresh_row')?['UsefulBy'], concat('|', outputs('Feedback_person'), '|')), outputs('Useful_fresh_row')?['UsefulBy'], concat(outputs('Useful_fresh_row')?['UsefulBy'], outputs('Feedback_person'), '|')))}"
+                            },
+                            "partitionKey": "@variables('Row_entity')?['PartitionKey']",
+                            "rowKey": "@outputs('Table_row_key')"
+                          },
+                          "serviceProviderConfiguration": {
+                            "connectionName": "azureTables",
+                            "operationId": "upsertEntity",
+                            "serviceProviderId": "/serviceProviders/AzureTables"
+                          }
+                        },
+                        "runAfter": {
+                          "Useful_fresh_row": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Feedback_respond_useful_fresh_502": {
+                        "type": "Response",
+                        "kind": "Http",
+                        "inputs": {
+                          "statusCode": 502,
+                          "body": {
+                            "error": "Feedback row lookup failed. Check the wf-alert-dispatcher run history."
+                          }
+                        },
+                        "runAfter": {
+                          "Query_useful_fresh": [
+                            "Failed",
+                            "TimedOut"
+                          ]
+                        }
+                      },
+                      "Feedback_respond_useful": {
+                        "type": "Response",
+                        "kind": "Http",
+                        "inputs": {
+                          "statusCode": 200,
+                          "body": {
+                            "status": "recorded",
+                            "feedbackAction": "feedback_useful"
+                          }
+                        },
+                        "runAfter": {
+                          "Feedback_save_useful": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Feedback_respond_useful_502": {
+                        "type": "Response",
+                        "kind": "Http",
+                        "inputs": {
+                          "statusCode": 502,
+                          "body": {
+                            "error": "Feedback reply or row save failed. Check the wf-alert-dispatcher run history."
+                          }
+                        },
+                        "runAfter": {
+                          "Feedback_reply_useful": [
+                            "Failed",
+                            "TimedOut"
+                          ]
+                        }
+                      },
+                      "Feedback_respond_useful_save_502": {
+                        "type": "Response",
+                        "kind": "Http",
+                        "inputs": {
+                          "statusCode": 502,
+                          "body": {
+                            "error": "Feedback row save failed. Check the wf-alert-dispatcher run history."
+                          }
+                        },
+                        "runAfter": {
+                          "Feedback_save_useful": [
+                            "Failed",
+                            "TimedOut"
+                          ]
+                        }
+                      }
+                    },
+                    "case": "feedback_useful"
+                  },
+                  "Feedback_skipped_no_card": {
+                    "actions": {
+                      "Respond_feedback_no_card": {
+                        "type": "Response",
+                        "kind": "Http",
+                        "inputs": {
+                          "statusCode": 200,
+                          "body": {
+                            "status": "skipped",
+                            "feedbackAction": "no_card"
+                          }
+                        }
+                      }
+                    },
+                    "case": "feedback_no_card"
+                  },
+                  "Feedback_skipped_resolved": {
+                    "actions": {
+                      "Respond_feedback_already_resolved": {
+                        "type": "Response",
+                        "kind": "Http",
+                        "inputs": {
+                          "statusCode": 200,
+                          "body": {
+                            "status": "skipped",
+                            "feedbackAction": "already_resolved"
+                          }
+                        }
+                      }
+                    },
+                    "case": "feedback_already_resolved"
+                  },
+                  "Feedback_skipped_repeat": {
+                    "actions": {
+                      "Respond_feedback_useful_repeat": {
+                        "type": "Response",
+                        "kind": "Http",
+                        "inputs": {
+                          "statusCode": 200,
+                          "body": {
+                            "status": "skipped",
+                            "feedbackAction": "useful_repeat"
+                          }
+                        }
+                      }
+                    },
+                    "case": "feedback_useful_repeat"
+                  },
+                  "Incident_note": {
+                    "case": "incident_note",
+                    "actions": {
+                      "Incident_reply": {
+                        "type": "ApiConnection",
+                        "inputs": {
+                          "host": {
+                            "connection": {
+                              "referenceName": "teams"
+                            }
+                          },
+                          "method": "post",
+                          "body": {
+                            "body": {
+                              "content": "ServiceNow incident <a href=\"@{outputs('Incident_url_value')}\">@{outputs('Incident_number_value')}</a>, state: @{outputs('Incident_state_value')}",
+                              "contentType": "html"
+                            }
+                          },
+                          "path": "/v2/beta/teams/@{encodeURIComponent(coalesce(outputs('Team_map')?[variables('Row_channel_id')], outputs('Team_map')['default']))}/channels/@{encodeURIComponent(variables('Row_channel_id'))}/messages/@{encodeURIComponent(variables('Row_message_id'))}/replies"
+                        }
+                      },
+                      "Incident_respond": {
+                        "type": "Response",
+                        "kind": "Http",
+                        "inputs": {
+                          "statusCode": 200,
+                          "body": {
+                            "status": "noted",
+                            "incidentAction": "incident_note"
+                          }
+                        },
+                        "runAfter": {
+                          "Incident_reply": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Incident_respond_502": {
+                        "type": "Response",
+                        "kind": "Http",
+                        "inputs": {
+                          "statusCode": 502,
+                          "body": {
+                            "error": "Incident reply failed. Check the wf-alert-dispatcher run history."
+                          }
+                        },
+                        "runAfter": {
+                          "Incident_reply": [
+                            "Failed",
+                            "TimedOut"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "Incident_skipped_no_card": {
+                    "case": "incident_no_card",
+                    "actions": {
+                      "Respond_incident_no_card": {
+                        "type": "Response",
+                        "kind": "Http",
+                        "inputs": {
+                          "statusCode": 200,
+                          "body": {
+                            "status": "skipped",
+                            "incidentAction": "no_card"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "else": {
+              "actions": {
+                "Is_alert_flow": {
+                  "type": "If",
+                  "expression": {
+                    "equals": [
+                      "@outputs('Alert_flow')",
+                      true
+                    ]
+                  },
+                  "actions": {
+                    "Alert_lifecycle": {
+                      "type": "Switch",
+                      "expression": "@outputs('Alert_action')",
+                      "default": {
+                        "actions": {
+                          "Alert_respond_state_502": {
+                            "type": "Response",
+                            "kind": "Http",
+                            "inputs": {
+                              "statusCode": 502,
+                              "body": {
+                                "error": "Alert state lookup failed. Check the wf-alert-dispatcher run history."
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "cases": {
+                        "Opened": {
+                          "actions": {
+                            "Alert_post_open_card": {
+                              "type": "ApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "connection": {
+                                    "referenceName": "teams"
+                                  }
+                                },
+                                "method": "post",
+                                "body": {
+                                  "recipient": {
+                                    "groupId": "@coalesce(outputs('Team_map')?[outputs('Channel_map')[triggerBody()?['channel']]], outputs('Team_map')['default'])",
+                                    "channelId": "@outputs('Channel_map')[triggerBody()?['channel']]"
+                                  },
+                                  "messageBody": "@{string(outputs('Build_card'))}"
+                                },
+                                "path": "/v1.0/teams/conversation/adaptivecard/poster/Flow bot/location/@{encodeURIComponent('Channel')}"
+                              }
+                            },
+                            "Alert_save_row_open": {
+                              "type": "ServiceProvider",
+                              "inputs": {
+                                "parameters": {
+                                  "tableName": "@outputs('Table_name')",
+                                  "entity": {
+                                    "PartitionKey": "@{outputs('Table_partition_key')}",
+                                    "RowKey": "@{outputs('Table_row_key')}",
+                                    "ChannelId": "@{outputs('Channel_map')[triggerBody()?['channel']]}",
+                                    "MessageId": "@{coalesce(body('Alert_post_open_card')?['id'], body('Alert_post_open_card')?['messageId'], '')}",
+                                    "Status": "open",
+                                    "OpenedUtc": "@{utcNow()}",
+                                    "Source": "@{outputs('Source_value')}"
+                                  },
+                                  "partitionKey": "@outputs('Table_partition_key')",
+                                  "rowKey": "@outputs('Table_row_key')"
+                                },
+                                "serviceProviderConfiguration": {
+                                  "connectionName": "azureTables-3",
+                                  "operationId": "upsertEntity",
+                                  "serviceProviderId": "/serviceProviders/AzureTables"
+                                }
+                              },
+                              "runAfter": {
+                                "Alert_post_open_card": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Alert_respond_opened": {
+                              "type": "Response",
+                              "kind": "Http",
+                              "inputs": {
+                                "statusCode": 200,
+                                "body": {
+                                  "status": "posted",
+                                  "channel": "@{triggerBody()?['channel']}",
+                                  "source": "@{outputs('Source_value')}",
+                                  "format": "template",
+                                  "alertAction": "opened",
+                                  "teamsMessageId": "@{coalesce(body('Alert_post_open_card')?['id'], body('Alert_post_open_card')?['messageId'], '')}"
+                                }
+                              },
+                              "runAfter": {
+                                "Alert_save_row_open": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Alert_respond_opened_post_502": {
+                              "type": "Response",
+                              "kind": "Http",
+                              "inputs": {
+                                "statusCode": 502,
+                                "body": {
+                                  "error": "Teams post failed. Check the wf-alert-dispatcher run history."
+                                }
+                              },
+                              "runAfter": {
+                                "Alert_post_open_card": [
+                                  "Failed",
+                                  "TimedOut"
+                                ]
+                              }
+                            },
+                            "Alert_respond_opened_save_502": {
+                              "type": "Response",
+                              "kind": "Http",
+                              "inputs": {
+                                "statusCode": 502,
+                                "body": {
+                                  "error": "Card posted but alert state could not be saved. Check the run history."
+                                }
+                              },
+                              "runAfter": {
+                                "Alert_save_row_open": [
+                                  "Failed",
+                                  "TimedOut"
+                                ]
+                              }
+                            }
+                          },
+                          "case": "opened"
+                        },
+                        "Updated": {
+                          "actions": {
+                            "Alert_reply_update": {
+                              "type": "ApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "connection": {
+                                    "referenceName": "teams"
+                                  }
+                                },
+                                "method": "post",
+                                "body": {
+                                  "body": {
+                                    "content": "<attachment id=\"1\"></attachment>",
+                                    "contentType": "html"
+                                  },
+                                  "attachments": [
+                                    {
+                                      "id": "1",
+                                      "contentType": "application/vnd.microsoft.card.adaptive",
+                                      "content": "@{string(outputs('Build_card'))}"
+                                    }
+                                  ]
+                                },
+                                "path": "/v2/beta/teams/@{encodeURIComponent(coalesce(outputs('Team_map')?[outputs('Channel_map')[triggerBody()?['channel']]], outputs('Team_map')['default']))}/channels/@{encodeURIComponent(outputs('Channel_map')[triggerBody()?['channel']])}/messages/@{encodeURIComponent(variables('Row_message_id'))}/replies"
+                              }
+                            },
+                            "Alert_respond_updated": {
+                              "type": "Response",
+                              "kind": "Http",
+                              "inputs": {
+                                "statusCode": 200,
+                                "body": {
+                                  "status": "posted",
+                                  "channel": "@{triggerBody()?['channel']}",
+                                  "source": "@{outputs('Source_value')}",
+                                  "format": "template",
+                                  "alertAction": "updated",
+                                  "teamsMessageId": "@{variables('Row_message_id')}"
+                                }
+                              },
+                              "runAfter": {
+                                "Alert_reply_update": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Alert_respond_updated_502": {
+                              "type": "Response",
+                              "kind": "Http",
+                              "inputs": {
+                                "statusCode": 502,
+                                "body": {
+                                  "error": "Teams reply failed. Check the wf-alert-dispatcher run history."
+                                }
+                              },
+                              "runAfter": {
+                                "Alert_reply_update": [
+                                  "Failed",
+                                  "TimedOut"
+                                ]
+                              }
+                            }
+                          },
+                          "case": "updated"
+                        },
+                        "Closed": {
+                          "actions": {
+                            "Alert_reply_closed": {
+                              "type": "ApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "connection": {
+                                    "referenceName": "teams"
+                                  }
+                                },
+                                "method": "post",
+                                "body": {
+                                  "body": {
+                                    "content": "<attachment id=\"1\"></attachment>",
+                                    "contentType": "html"
+                                  },
+                                  "attachments": [
+                                    {
+                                      "id": "1",
+                                      "contentType": "application/vnd.microsoft.card.adaptive",
+                                      "content": "@{string(outputs('Build_card'))}"
+                                    }
+                                  ]
+                                },
+                                "path": "/v2/beta/teams/@{encodeURIComponent(coalesce(outputs('Team_map')?[outputs('Channel_map')[triggerBody()?['channel']]], outputs('Team_map')['default']))}/channels/@{encodeURIComponent(outputs('Channel_map')[triggerBody()?['channel']])}/messages/@{encodeURIComponent(variables('Row_message_id'))}/replies"
+                              }
+                            },
+                            "Alert_save_row_closed": {
+                              "type": "ServiceProvider",
+                              "inputs": {
+                                "parameters": {
+                                  "tableName": "@outputs('Table_name')",
+                                  "entity": {
+                                    "PartitionKey": "@{outputs('Table_partition_key')}",
+                                    "RowKey": "@{outputs('Table_row_key')}",
+                                    "ChannelId": "@{outputs('Channel_map')[triggerBody()?['channel']]}",
+                                    "MessageId": "@{variables('Row_message_id')}",
+                                    "Status": "closed",
+                                    "OpenedUtc": "@{variables('Row_opened_utc')}",
+                                    "Source": "@{outputs('Source_value')}",
+                                    "ClosedUtc": "@{utcNow()}"
+                                  },
+                                  "partitionKey": "@outputs('Table_partition_key')",
+                                  "rowKey": "@outputs('Table_row_key')"
+                                },
+                                "serviceProviderConfiguration": {
+                                  "connectionName": "azureTables-4",
+                                  "operationId": "upsertEntity",
+                                  "serviceProviderId": "/serviceProviders/AzureTables"
+                                }
+                              },
+                              "runAfter": {
+                                "Alert_reply_closed": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Alert_respond_closed": {
+                              "type": "Response",
+                              "kind": "Http",
+                              "inputs": {
+                                "statusCode": 200,
+                                "body": {
+                                  "status": "posted",
+                                  "channel": "@{triggerBody()?['channel']}",
+                                  "source": "@{outputs('Source_value')}",
+                                  "format": "template",
+                                  "alertAction": "closed"
+                                }
+                              },
+                              "runAfter": {
+                                "Alert_save_row_closed": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Alert_respond_closed_reply_502": {
+                              "type": "Response",
+                              "kind": "Http",
+                              "inputs": {
+                                "statusCode": 502,
+                                "body": {
+                                  "error": "Teams reply failed. Check the wf-alert-dispatcher run history."
+                                }
+                              },
+                              "runAfter": {
+                                "Alert_reply_closed": [
+                                  "Failed",
+                                  "TimedOut"
+                                ]
+                              }
+                            },
+                            "Alert_respond_closed_save_502": {
+                              "type": "Response",
+                              "kind": "Http",
+                              "inputs": {
+                                "statusCode": 502,
+                                "body": {
+                                  "error": "Reply posted but alert state could not be updated. Check the run history."
+                                }
+                              },
+                              "runAfter": {
+                                "Alert_save_row_closed": [
+                                  "Failed",
+                                  "TimedOut"
+                                ]
+                              }
+                            }
+                          },
+                          "case": "closed"
+                        },
+                        "Closed_unmatched": {
+                          "actions": {
+                            "Alert_respond_closed_unmatched": {
+                              "type": "Response",
+                              "kind": "Http",
+                              "inputs": {
+                                "statusCode": 200,
+                                "body": {
+                                  "status": "skipped",
+                                  "source": "@{outputs('Source_value')}",
+                                  "alertAction": "closed_unmatched"
+                                }
+                              }
+                            }
+                          },
+                          "case": "closed_unmatched"
+                        },
+                        "Ignored_resolved": {
+                          "actions": {
+                            "Alert_respond_ignored_resolved": {
+                              "type": "Response",
+                              "kind": "Http",
+                              "inputs": {
+                                "statusCode": 200,
+                                "body": {
+                                  "status": "skipped",
+                                  "source": "@{outputs('Source_value')}",
+                                  "alertAction": "ignored_resolved"
+                                }
+                              }
+                            }
+                          },
+                          "case": "ignored_resolved"
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "Post_card_to_channel": {
+                        "type": "ApiConnection",
+                        "inputs": {
+                          "host": {
+                            "connection": {
+                              "referenceName": "teams"
+                            }
+                          },
+                          "method": "post",
+                          "body": {
+                            "recipient": {
+                              "groupId": "@coalesce(outputs('Team_map')?[outputs('Channel_map')[triggerBody()?['channel']]], outputs('Team_map')['default'])",
+                              "channelId": "@outputs('Channel_map')[triggerBody()?['channel']]"
+                            },
+                            "messageBody": "@{string(outputs('Final_card'))}"
+                          },
+                          "path": "/v1.0/teams/conversation/adaptivecard/poster/Flow bot/location/@{encodeURIComponent('Channel')}"
+                        }
+                      },
+                      "Respond_200": {
+                        "type": "Response",
+                        "kind": "Http",
+                        "inputs": {
+                          "statusCode": 200,
+                          "body": {
+                            "status": "posted",
+                            "channel": "@{triggerBody()?['channel']}",
+                            "source": "@{outputs('Source_value')}",
+                            "format": "@{outputs('Mode')}",
+                            "teamsMessageId": "@{coalesce(body('Post_card_to_channel')?['id'], body('Post_card_to_channel')?['messageId'], '')}"
+                          }
+                        },
+                        "runAfter": {
+                          "Post_card_to_channel": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Respond_502": {
+                        "type": "Response",
+                        "kind": "Http",
+                        "inputs": {
+                          "statusCode": 502,
+                          "body": {
+                            "error": "Teams post failed. Check the wf-alert-dispatcher run history."
+                          }
+                        },
+                        "runAfter": {
+                          "Post_card_to_channel": [
+                            "Failed",
+                            "TimedOut"
+                          ]
+                        }
+                      },
+                      "Track_request_card": {
+                        "type": "Scope",
+                        "actions": {
+                          "Track_ado_url": {
+                            "type": "Compose",
+                            "inputs": "@string(coalesce(outputs('Card_input_request')?['ado_url'], ''))"
+                          },
+                          "Track_tail": {
+                            "type": "Compose",
+                            "inputs": "@if(contains(outputs('Track_ado_url'), '/_workitems/edit/'), last(split(outputs('Track_ado_url'), '/_workitems/edit/')), '')",
+                            "runAfter": {
+                              "Track_ado_url": [
+                                "Succeeded"
+                              ]
+                            }
+                          },
+                          "Track_story_id": {
+                            "type": "Compose",
+                            "inputs": "@if(empty(outputs('Track_tail')), '', first(split(first(split(first(split(outputs('Track_tail'), '?')), '#')), '/')))",
+                            "runAfter": {
+                              "Track_tail": [
+                                "Succeeded"
+                              ]
+                            }
+                          },
+                          "Track_story_id_bad_chars": {
+                            "type": "Query",
+                            "inputs": {
+                              "from": "@range(0, length(outputs('Track_story_id')))",
+                              "where": "@not(contains('0123456789', substring(outputs('Track_story_id'), item(), 1)))"
+                            },
+                            "runAfter": {
+                              "Track_story_id": [
+                                "Succeeded"
+                              ]
+                            }
+                          },
+                          "Track_message_id": {
+                            "type": "Compose",
+                            "inputs": "@string(coalesce(body('Post_card_to_channel')?['id'], body('Post_card_to_channel')?['messageId'], ''))",
+                            "runAfter": {
+                              "Track_story_id_bad_chars": [
+                                "Succeeded"
+                              ]
+                            }
+                          },
+                          "Track_ok": {
+                            "type": "Compose",
+                            "inputs": "@and(equals(outputs('Mode'), 'template'), greaterOrEquals(length(outputs('Track_story_id')), 1), lessOrEquals(length(outputs('Track_story_id')), 10), equals(length(body('Track_story_id_bad_chars')), 0), not(empty(outputs('Track_message_id'))))",
+                            "runAfter": {
+                              "Track_message_id": [
+                                "Succeeded"
+                              ]
+                            }
+                          },
+                          "Track_save_row": {
+                            "type": "If",
+                            "expression": {
+                              "equals": [
+                                "@outputs('Track_ok')",
+                                true
+                              ]
+                            },
+                            "actions": {
+                              "Save_request_row": {
+                                "type": "ServiceProvider",
+                                "inputs": {
+                                  "parameters": {
+                                    "tableName": "@outputs('Table_name')",
+                                    "entity": {
+                                      "PartitionKey": "ado",
+                                      "RowKey": "@{concat('ado:', outputs('Track_story_id'))}",
+                                      "ChannelId": "@{outputs('Channel_map')[triggerBody()?['channel']]}",
+                                      "MessageId": "@{outputs('Track_message_id')}",
+                                      "Status": "@{outputs('Card_input_request')?['status']}",
+                                      "OpenedUtc": "@{utcNow()}",
+                                      "Source": "@{outputs('Source_value')}",
+                                      "InputJson": "@{string(outputs('Card_input_request'))}"
+                                    },
+                                    "partitionKey": "ado",
+                                    "rowKey": "@{concat('ado:', outputs('Track_story_id'))}"
+                                  },
+                                  "serviceProviderConfiguration": {
+                                    "connectionName": "azureTables-5",
+                                    "operationId": "upsertEntity",
+                                    "serviceProviderId": "/serviceProviders/AzureTables"
+                                  }
+                                }
+                              }
+                            },
+                            "else": {
+                              "actions": {}
+                            },
+                            "runAfter": {
+                              "Track_ok": [
+                                "Succeeded"
+                              ]
+                            }
+                          }
+                        },
+                        "runAfter": {
+                          "Respond_200": [
+                            "Succeeded"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "else": {
+          "actions": {
+            "Respond_400": {
+              "type": "Response",
+              "kind": "Http",
+              "inputs": {
+                "statusCode": 400,
+                "body": {
+                  "error": "Request must include 'channel', a 'source' of 1-64 characters from A-Z a-z 0-9 . _ -, and either a 'title' with a valid 'kind' (alert also needs 'severity', 'platform' and an 'alert_id') or a raw 'card'. Optional 'ado_url' must be a https://dev.azure.com/ URL. A state sync uses kind 'request_update' with 'source', 'ado_id' and 'ado_state'. See the README."
+                }
+              }
+            },
+            "Post_rejection_alert": {
+              "type": "ApiConnection",
+              "inputs": {
+                "host": {
+                  "connection": {
+                    "referenceName": "teams"
+                  }
+                },
+                "method": "post",
+                "body": {
+                  "recipient": {
+                    "groupId": "@coalesce(outputs('Team_map')?[outputs('Channel_map')['Active Alerts']], outputs('Team_map')['default'])",
+                    "channelId": "@outputs('Channel_map')['Active Alerts']"
+                  },
+                  "messageBody": "@{string(outputs('Build_card'))}"
+                },
+                "path": "/v1.0/teams/conversation/adaptivecard/poster/Flow bot/location/@{encodeURIComponent('Channel')}"
+              },
+              "runAfter": {
+                "Respond_400": [
+                  "Succeeded",
+                  "Failed",
+                  "TimedOut",
+                  "Skipped"
+                ]
+              }
+            },
+            "Terminate": {
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Failed",
+                "runError": {
+                  "code": "500",
+                  "message": "Card Failed to Post"
+                }
+              },
+              "runAfter": {
+                "Post_rejection_alert": [
+                  "SUCCEEDED"
+                ]
+              }
+            }
+          }
+        },
+        "runAfter": {
+          "Final_card": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Ado_state_value": {
+        "type": "Compose",
+        "inputs": "@trim(string(coalesce(triggerBody()?['ado_state'], '')))",
+        "runAfter": {
+          "Is_ado_url_ok": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Ado_id_value": {
+        "type": "Compose",
+        "inputs": "@trim(string(coalesce(triggerBody()?['ado_id'], '')))",
+        "runAfter": {
+          "Ado_state_value": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Ado_id_bad_chars": {
+        "type": "Query",
+        "inputs": {
+          "from": "@range(0, length(outputs('Ado_id_value')))",
+          "where": "@not(contains('0123456789', substring(outputs('Ado_id_value'), item(), 1)))"
+        },
+        "runAfter": {
+          "Ado_id_value": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Is_update_ok": {
+        "type": "Compose",
+        "inputs": "@and(equals(outputs('Mode'), 'update'), greaterOrEquals(length(outputs('Ado_id_value')), 1), lessOrEquals(length(outputs('Ado_id_value')), 10), equals(length(body('Ado_id_bad_chars')), 0), equals(string(triggerBody()?['ado_state']), triggerBody()?['ado_state']), greaterOrEquals(length(outputs('Ado_state_value')), 1), lessOrEquals(length(string(triggerBody()?['ado_state'])), 50))",
+        "runAfter": {
+          "Ado_id_bad_chars": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Glance_facts_list": {
+        "type": "Compose",
+        "runAfter": {
+          "Is_update_ok": [
+            "Succeeded"
+          ]
+        },
+        "inputs": "@if(and(not(equals(string(triggerBody()?['facts']), triggerBody()?['facts'])), startsWith(string(triggerBody()?['facts']), '[')), triggerBody()?['facts'], json('[]'))"
+      },
+      "Glance_facts_ok": {
+        "type": "Query",
+        "runAfter": {
+          "Glance_facts_list": [
+            "Succeeded"
+          ]
+        },
+        "inputs": {
+          "from": "@outputs('Glance_facts_list')",
+          "where": "@if(and(not(equals(string(item()), item())), startsWith(string(item()), '{')), and(equals(string(item()?['name']), item()?['name']), equals(string(item()?['value']), item()?['value'])), false)"
+        }
+      },
+      "Glance_details_list": {
+        "type": "Compose",
+        "runAfter": {
+          "Glance_facts_ok": [
+            "Succeeded"
+          ]
+        },
+        "inputs": "@if(and(not(equals(string(triggerBody()?['details']), triggerBody()?['details'])), startsWith(string(triggerBody()?['details']), '[')), triggerBody()?['details'], json('[]'))"
+      },
+      "Glance_details_ok": {
+        "type": "Query",
+        "runAfter": {
+          "Glance_details_list": [
+            "Succeeded"
+          ]
+        },
+        "inputs": {
+          "from": "@outputs('Glance_details_list')",
+          "where": "@if(and(not(equals(string(item()), item())), startsWith(string(item()), '{')), and(equals(string(item()?['name']), item()?['name']), equals(string(item()?['value']), item()?['value'])), false)"
+        }
+      },
+      "Is_glance_ok": {
+        "type": "Compose",
+        "runAfter": {
+          "Glance_details_ok": [
+            "Succeeded"
+          ]
+        },
+        "inputs": "@if(empty(string(coalesce(triggerBody()?['template'], ''))), true, if(not(equals(string(triggerBody()?['template']), triggerBody()?['template'])), false, if(equals(triggerBody()?['template'], 'v1'), true, and(equals(triggerBody()?['template'], 'glance'), outputs('Alert_flow'), contains(createArray('mc-action', 'mc-fyi', 'platform', 'test'), string(coalesce(triggerBody()?['audience'], ''))), equals(string(triggerBody()?['ask']), triggerBody()?['ask']), not(empty(trim(string(coalesce(triggerBody()?['ask'], ''))))), if(empty(string(coalesce(triggerBody()?['resolution'], ''))), true, equals(string(triggerBody()?['resolution']), triggerBody()?['resolution'])), if(empty(string(coalesce(triggerBody()?['since'], ''))), true, equals(string(triggerBody()?['since']), triggerBody()?['since'])), if(empty(string(coalesce(triggerBody()?['link_title'], ''))), true, equals(string(triggerBody()?['link_title']), triggerBody()?['link_title'])), if(empty(string(coalesce(triggerBody()?['runbook_url'], ''))), true, and(equals(string(triggerBody()?['runbook_url']), triggerBody()?['runbook_url']), startsWith(string(triggerBody()?['runbook_url']), 'https://'), not(contains(string(triggerBody()?['runbook_url']), ' ')), lessOrEquals(length(string(triggerBody()?['runbook_url'])), 500))), if(empty(string(coalesce(triggerBody()?['data_url'], ''))), true, and(equals(string(triggerBody()?['data_url']), triggerBody()?['data_url']), startsWith(string(triggerBody()?['data_url']), 'https://'), not(contains(string(triggerBody()?['data_url']), ' ')), lessOrEquals(length(string(triggerBody()?['data_url'])), 4000))), if(empty(string(coalesce(triggerBody()?['facts'], ''))), true, and(not(equals(string(triggerBody()?['facts']), triggerBody()?['facts'])), startsWith(string(triggerBody()?['facts']), '['), equals(length(body('Glance_facts_ok')), length(outputs('Glance_facts_list'))))), if(empty(string(coalesce(triggerBody()?['details'], ''))), true, and(not(equals(string(triggerBody()?['details']), triggerBody()?['details'])), startsWith(string(triggerBody()?['details']), '['), equals(length(body('Glance_details_ok')), length(outputs('Glance_details_list')))))))))"
+      },
+      "Feedback_person": {
+        "type": "Compose",
+        "inputs": "@replace(trim(take(string(coalesce(triggerBody()?['resolved_by'], '')), 100)), '|', ' ')",
+        "runAfter": {
+          "Is_glance_ok": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Is_feedback_ok": {
+        "type": "Compose",
+        "inputs": "@and(equals(actions('Feedback_time_text')?['status'], 'Succeeded'), equals(string(triggerBody()?['alert_id']), triggerBody()?['alert_id']), greaterOrEquals(length(outputs('Alert_id_value')), 1), lessOrEquals(length(outputs('Alert_id_value')), 128), equals(length(body('Alert_id_bad_chars')), 0), contains(createArray('not_needed', 'useful'), string(coalesce(triggerBody()?['resolution'], ''))), equals(string(triggerBody()?['resolved_by']), triggerBody()?['resolved_by']), lessOrEquals(length(string(coalesce(triggerBody()?['resolved_by'], ''))), 100), greaterOrEquals(length(outputs('Feedback_person')), 1), equals(string(triggerBody()?['resolved_utc']), triggerBody()?['resolved_utc']), greaterOrEquals(length(string(coalesce(triggerBody()?['resolved_utc'], ''))), 1), lessOrEquals(length(string(coalesce(triggerBody()?['resolved_utc'], ''))), 40))",
+        "runAfter": {
+          "Feedback_time_text": [
+            "Succeeded",
+            "Failed",
+            "TimedOut",
+            "Skipped"
+          ]
+        }
+      },
+      "Feedback_name": {
+        "type": "Compose",
+        "inputs": "@replace(replace(replace(outputs('Feedback_person'), '&', '&amp;'), '<', '&lt;'), '>', '&gt;')",
+        "runAfter": {
+          "Feedback_person": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Feedback_time_text": {
+        "type": "Compose",
+        "inputs": "@if(equals(outputs('Mode'), 'feedback'), convertFromUtc(string(coalesce(triggerBody()?['resolved_utc'], '')), 'Pacific Standard Time', 'ddd h:mm tt'), '')",
+        "runAfter": {
+          "Feedback_name": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Init_Row_channel_id": {
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "Row_channel_id",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "runAfter": {
+          "Init_Row_opened_utc": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Init_Row_input": {
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "Row_input",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "runAfter": {
+          "Init_Row_channel_id": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Row_input_obj": {
+        "type": "Compose",
+        "inputs": "@json(if(empty(variables('Row_input')), '{}', variables('Row_input')))",
+        "runAfter": {
+          "Card_input_rejection": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Card_input_update": {
+        "type": "Compose",
+        "inputs": {
+          "kind": "request",
+          "title": "@{trim(take(string(coalesce(outputs('Row_input_obj')?['title'], '')), 150))}",
+          "requester": "@{trim(take(string(coalesce(outputs('Row_input_obj')?['requester'], '')), 100))}",
+          "status": "@{outputs('Ado_state_value')}",
+          "severity": "",
+          "platform": "",
+          "link": "",
+          "source": "@{trim(take(string(coalesce(outputs('Row_input_obj')?['source'], '')), 64))}",
+          "fields": "@coalesce(outputs('Row_input_obj')?['fields'], json('[]'))",
+          "run_url": "",
+          "ado_url": "@{string(coalesce(outputs('Row_input_obj')?['ado_url'], ''))}"
+        },
+        "runAfter": {
+          "Row_input_obj": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Status_key": {
+        "type": "Compose",
+        "inputs": "@toLower(trim(string(coalesce(outputs('Card_input')?['status'], ''))))",
+        "runAfter": {
+          "Card_actions": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Req_style": {
+        "type": "Compose",
+        "inputs": "@if(equals(outputs('Status_key'), 'new'), 'emphasis', if(equals(outputs('Status_key'), 'on hold'), 'warning', if(equals(outputs('Status_key'), 'active'), 'accent', if(equals(outputs('Status_key'), 'resolved'), 'good', if(equals(outputs('Status_key'), 'closed'), 'good', if(equals(outputs('Status_key'), 'done'), 'good', if(equals(outputs('Status_key'), 'removed'), 'emphasis', 'accent')))))))",
+        "runAfter": {
+          "Status_key": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Req_color": {
+        "type": "Compose",
+        "inputs": "@if(equals(outputs('Status_key'), 'new'), 'Default', if(equals(outputs('Status_key'), 'on hold'), 'Warning', if(equals(outputs('Status_key'), 'active'), 'Accent', if(equals(outputs('Status_key'), 'resolved'), 'Good', if(equals(outputs('Status_key'), 'closed'), 'Good', if(equals(outputs('Status_key'), 'done'), 'Good', if(equals(outputs('Status_key'), 'removed'), 'Default', 'Accent')))))))",
+        "runAfter": {
+          "Req_style": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Req_badge": {
+        "type": "Compose",
+        "inputs": "@if(equals(outputs('Status_key'), 'new'), '\ud83d\udd37', if(equals(outputs('Status_key'), 'on hold'), '\ud83d\udfe0', if(equals(outputs('Status_key'), 'active'), '\ud83d\udd35', if(equals(outputs('Status_key'), 'resolved'), '\ud83d\udfe2', if(equals(outputs('Status_key'), 'closed'), '\u2705', if(equals(outputs('Status_key'), 'done'), '\u2705', if(equals(outputs('Status_key'), 'removed'), '\u26ab', '\u26aa')))))))",
+        "runAfter": {
+          "Req_color": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Req_label": {
+        "type": "Compose",
+        "inputs": "@toUpper(if(empty(outputs('Status_key')), 'request', trim(take(string(outputs('Card_input')?['status']), 50))))",
+        "runAfter": {
+          "Req_badge": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Build_card_v1": {
+        "type": "Compose",
+        "inputs": {
+          "type": "AdaptiveCard",
+          "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+          "version": "1.4",
+          "msteams": {
+            "width": "Full"
+          },
+          "body": [
+            {
+              "type": "Container",
+              "bleed": true,
+              "style": "@{if(equals(outputs('Card_input')?['kind'], 'alert'), if(equals(outputs('Card_input')?['status'], 'Closed'), 'good', if(contains(createArray('critical', 'high'), outputs('Card_input')?['severity']), 'attention', if(equals(outputs('Card_input')?['severity'], 'medium'), 'warning', 'emphasis'))), 'accent')}",
+              "items": [
+                {
+                  "type": "TextBlock",
+                  "size": "Small",
+                  "weight": "Bolder",
+                  "text": "@{toUpper(string(outputs('Card_input')?['kind']))}@{if(empty(string(coalesce(outputs('Card_input')?['severity'], ''))), '', concat(' \u00b7 ', toUpper(string(outputs('Card_input')?['severity']))))}"
+                },
+                {
+                  "type": "TextBlock",
+                  "size": "Medium",
+                  "weight": "Bolder",
+                  "wrap": true,
+                  "text": "@{outputs('Card_input')?['title']}"
+                }
+              ],
+              "isVisible": "@not(equals(outputs('Card_input')?['kind'], 'request'))"
+            },
+            {
+              "type": "Container",
+              "bleed": true,
+              "style": "@{outputs('Req_style')}",
+              "isVisible": "@equals(outputs('Card_input')?['kind'], 'request')",
+              "items": [
+                {
+                  "type": "ColumnSet",
+                  "columns": [
+                    {
+                      "type": "Column",
+                      "width": "auto",
+                      "verticalContentAlignment": "Center",
+                      "items": [
+                        {
+                          "type": "TextBlock",
+                          "size": "ExtraLarge",
+                          "text": "@{outputs('Req_badge')}"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "width": "stretch",
+                      "verticalContentAlignment": "Center",
+                      "items": [
+                        {
+                          "type": "TextBlock",
+                          "size": "Large",
+                          "weight": "Bolder",
+                          "color": "@{outputs('Req_color')}",
+                          "wrap": true,
+                          "text": "@{outputs('Req_label')}"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "TextBlock",
+                  "size": "Large",
+                  "weight": "Bolder",
+                  "wrap": true,
+                  "text": "@{outputs('Card_input')?['title']}"
+                }
+              ]
+            },
+            {
+              "type": "TextBlock",
+              "wrap": true,
+              "size": "Small",
+              "isVisible": "@not(empty(coalesce(outputs('Card_input')?['requester'], '')))",
+              "text": "Requested by: @{coalesce(outputs('Card_input')?['requester'], '')}"
+            },
+            {
+              "type": "FactSet",
+              "isVisible": "@greater(length(body('Card_facts')), 0)",
+              "facts": "@body('Card_facts')"
+            },
+            {
+              "type": "TextBlock",
+              "wrap": true,
+              "isSubtle": true,
+              "size": "Small",
+              "text": "Source: @{outputs('Card_input')?['source']} \u00b7 @{utcNow('yyyy-MM-dd HH:mm')} UTC \u00b7 Template @{outputs('Template_version')}"
+            }
+          ],
+          "actions": "@body('Card_actions')"
+        },
+        "runAfter": {
+          "Req_label": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Glance_since_text": {
+        "type": "Compose",
+        "runAfter": {
+          "Build_card_v1": [
+            "Succeeded"
+          ]
+        },
+        "inputs": "@if(empty(string(coalesce(triggerBody()?['since'], ''))), '', concat(convertFromUtc(if(empty(string(coalesce(triggerBody()?['since'], ''))), utcNow(), string(triggerBody()?['since'])), 'Pacific Standard Time', 'ddd h:mm tt'), ' PT (', if(less(max(div(sub(ticks(utcNow()), ticks(if(empty(string(coalesce(triggerBody()?['since'], ''))), utcNow(), string(triggerBody()?['since'])))), 600000000), 0), 60), concat(string(max(div(sub(ticks(utcNow()), ticks(if(empty(string(coalesce(triggerBody()?['since'], ''))), utcNow(), string(triggerBody()?['since'])))), 600000000), 0)), ' min'), concat(string(div(max(div(sub(ticks(utcNow()), ticks(if(empty(string(coalesce(triggerBody()?['since'], ''))), utcNow(), string(triggerBody()?['since'])))), 600000000), 0), 60)), ' h ', string(mod(max(div(sub(ticks(utcNow()), ticks(if(empty(string(coalesce(triggerBody()?['since'], ''))), utcNow(), string(triggerBody()?['since'])))), 600000000), 0), 60)), ' min')), ')'))"
+      },
+      "Glance_since": {
+        "type": "Compose",
+        "runAfter": {
+          "Glance_since_text": [
+            "Succeeded",
+            "Failed",
+            "TimedOut",
+            "Skipped"
+          ]
+        },
+        "inputs": "@if(equals(actions('Glance_since_text')?['status'], 'Succeeded'), outputs('Glance_since_text'), '')"
+      },
+      "Glance_facts_base": {
+        "type": "Compose",
+        "runAfter": {
+          "Glance_since": [
+            "Succeeded"
+          ]
+        },
+        "inputs": [
+          {
+            "title": "Since",
+            "value": "@{outputs('Glance_since')}"
+          },
+          {
+            "title": "@{trim(take(string(coalesce(first(skip(body('Glance_facts_ok'), 0))?['name'], '')), 40))}",
+            "value": "@{trim(take(string(coalesce(first(skip(body('Glance_facts_ok'), 0))?['value'], '')), 120))}"
+          },
+          {
+            "title": "@{trim(take(string(coalesce(first(skip(body('Glance_facts_ok'), 1))?['name'], '')), 40))}",
+            "value": "@{trim(take(string(coalesce(first(skip(body('Glance_facts_ok'), 1))?['value'], '')), 120))}"
+          },
+          {
+            "title": "@{trim(take(string(coalesce(first(skip(body('Glance_facts_ok'), 2))?['name'], '')), 40))}",
+            "value": "@{trim(take(string(coalesce(first(skip(body('Glance_facts_ok'), 2))?['value'], '')), 120))}"
+          }
+        ]
+      },
+      "Glance_facts": {
+        "type": "Query",
+        "runAfter": {
+          "Glance_facts_base": [
+            "Succeeded"
+          ]
+        },
+        "inputs": {
+          "from": "@outputs('Glance_facts_base')",
+          "where": "@and(not(empty(item()['title'])), not(empty(item()['value'])))"
+        }
+      },
+      "Glance_details": {
+        "type": "Select",
+        "runAfter": {
+          "Glance_facts": [
+            "Succeeded"
+          ]
+        },
+        "inputs": {
+          "from": "@take(body('Glance_details_ok'), 10)",
+          "select": {
+            "title": "@{trim(take(string(item()?['name']), 40))}",
+            "value": "@{trim(take(string(item()?['value']), 300))}"
+          }
+        }
+      },
+      "Glance_actions_base": {
+        "type": "Compose",
+        "runAfter": {
+          "Glance_details": [
+            "Succeeded"
+          ]
+        },
+        "inputs": [
+          {
+            "type": "Action.OpenUrl",
+            "title": "Runbook",
+            "style": "positive",
+            "url": "@{string(coalesce(triggerBody()?['runbook_url'], ''))}"
+          },
+          {
+            "type": "Action.OpenUrl",
+            "title": "@{if(empty(string(coalesce(triggerBody()?['link_title'], ''))), 'Open details', trim(take(string(triggerBody()?['link_title']), 40)))}",
+            "url": "@{coalesce(outputs('Card_input')?['link'], '')}"
+          },
+          {
+            "type": "Action.OpenUrl",
+            "title": "Alert data",
+            "url": "@{string(coalesce(triggerBody()?['data_url'], ''))}"
+          },
+          {
+            "type": "Action.OpenUrl",
+            "id": "feedback_useful",
+            "title": "Useful",
+            "url": "@{if(and(not(empty(string(coalesce(triggerBody()?['feedback_alarm_id'], '')))), contains(createArray('mc-fyi', 'mc-action'), string(coalesce(triggerBody()?['audience'], '')))), concat(outputs('FeedbackUrl'), '?a=', encodeURIComponent(string(triggerBody()?['feedback_alarm_id'])), '&v=useful'), '')}"
+          },
+          {
+            "type": "Action.OpenUrl",
+            "id": "feedback_not_needed",
+            "title": "Not needed",
+            "url": "@{if(and(not(empty(string(coalesce(triggerBody()?['feedback_alarm_id'], '')))), contains(createArray('mc-fyi', 'mc-action'), string(coalesce(triggerBody()?['audience'], '')))), concat(outputs('FeedbackUrl'), '?a=', encodeURIComponent(string(triggerBody()?['feedback_alarm_id'])), '&v=not_needed'), '')}"
+          },
+          {
+            "type": "Action.ToggleVisibility",
+            "title": "Details",
+            "targetElements": [
+              "details"
+            ]
+          }
+        ]
+      },
+      "Glance_actions": {
+        "type": "Query",
+        "runAfter": {
+          "Glance_actions_base": [
+            "Succeeded"
+          ]
+        },
+        "inputs": {
+          "from": "@outputs('Glance_actions_base')",
+          "where": "@and(not(startsWith(string(coalesce(item()?['id'], '')), 'feedback_')), or(equals(item()['type'], 'Action.ToggleVisibility'), not(empty(string(coalesce(item()?['url'], ''))))))"
+        }
+      },
+      "Glance_feedback": {
+        "type": "Query",
+        "runAfter": {
+          "Glance_actions": [
+            "Succeeded"
+          ]
+        },
+        "inputs": {
+          "from": "@outputs('Glance_actions_base')",
+          "where": "@and(startsWith(string(coalesce(item()?['id'], '')), 'feedback_'), not(empty(string(coalesce(item()?['url'], '')))))"
+        }
+      },
+      "Glance_closed_actions": {
+        "type": "Query",
+        "runAfter": {
+          "Glance_actions": [
+            "Succeeded"
+          ]
+        },
+        "inputs": {
+          "from": "@outputs('Glance_actions_base')",
+          "where": "@and(equals(item()['type'], 'Action.OpenUrl'), not(equals(item()['title'], 'Runbook')), not(startsWith(string(coalesce(item()?['id'], '')), 'feedback_')), not(empty(string(coalesce(item()?['url'], '')))))"
+        }
+      },
+      "Glance_card": {
+        "type": "Compose",
+        "runAfter": {
+          "Glance_closed_actions": [
+            "Succeeded"
+          ],
+          "Glance_feedback": [
+            "Succeeded"
+          ]
+        },
+        "inputs": {
+          "type": "AdaptiveCard",
+          "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+          "version": "1.4",
+          "msteams": {
+            "width": "Full"
+          },
+          "body": [
+            {
+              "type": "Container",
+              "bleed": true,
+              "style": "@{if(contains(createArray('critical', 'high'), outputs('Card_input')?['severity']), 'attention', if(equals(outputs('Card_input')?['severity'], 'medium'), 'warning', 'emphasis'))}",
+              "items": [
+                {
+                  "type": "ColumnSet",
+                  "columns": [
+                    {
+                      "type": "Column",
+                      "width": "stretch",
+                      "items": [
+                        {
+                          "type": "TextBlock",
+                          "size": "Small",
+                          "weight": "Bolder",
+                          "text": "@{concat(if(equals(string(coalesce(triggerBody()?['audience'], '')), 'mc-fyi'), 'FYI', if(equals(string(coalesce(triggerBody()?['audience'], '')), 'test'), 'TEST', 'ACTION')), ' \u00b7 ', if(startsWith(string(coalesce(triggerBody()?['audience'], '')), 'mc-'), 'Network Operations', if(equals(string(coalesce(triggerBody()?['audience'], '')), 'platform'), 'Platform team', 'Not live')))}"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "width": "auto",
+                      "items": [
+                        {
+                          "type": "TextBlock",
+                          "size": "Small",
+                          "isSubtle": true,
+                          "text": "@{if(contains(createArray('closed', 'closed_unmatched'), outputs('Alert_action')), 'Resolved', if(equals(outputs('Alert_action'), 'updated'), 'Still firing', 'Open'))}"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "TextBlock",
+                  "size": "Large",
+                  "weight": "Bolder",
+                  "wrap": true,
+                  "text": "@{outputs('Card_input')?['title']}"
+                }
+              ]
+            },
+            {
+              "type": "TextBlock",
+              "wrap": true,
+              "spacing": "Medium",
+              "text": "@{trim(take(string(coalesce(triggerBody()?['ask'], '')), 300))}"
+            },
+            {
+              "type": "FactSet",
+              "isVisible": "@greater(length(body('Glance_facts')), 0)",
+              "facts": "@take(body('Glance_facts'), 4)"
+            },
+            {
+              "type": "Container",
+              "id": "details",
+              "isVisible": false,
+              "separator": true,
+              "items": [
+                {
+                  "type": "FactSet",
+                  "isVisible": "@greater(length(body('Glance_details')), 0)",
+                  "facts": "@body('Glance_details')"
+                },
+                {
+                  "type": "FactSet",
+                  "facts": [
+                    {
+                      "title": "Severity",
+                      "value": "@{toUpper(string(outputs('Card_input')?['severity']))}"
+                    },
+                    {
+                      "title": "Alert ID",
+                      "value": "@{outputs('Alert_id_value')}"
+                    }
+                  ]
+                },
+                {
+                  "type": "TextBlock",
+                  "wrap": true,
+                  "isSubtle": true,
+                  "size": "Small",
+                  "text": "Source: @{outputs('Card_input')?['source']} \u00b7 @{utcNow('yyyy-MM-dd HH:mm')} UTC \u00b7 Template glance"
+                }
+              ]
+            },
+            {
+              "type": "ActionSet",
+              "actions": "@body('Glance_actions')"
+            },
+            {
+              "type": "ColumnSet",
+              "spacing": "Medium",
+              "isVisible": "@greater(length(body('Glance_feedback')), 0)",
+              "columns": [
+                {
+                  "type": "Column",
+                  "width": "auto",
+                  "style": "good",
+                  "verticalContentAlignment": "Center",
+                  "selectAction": {
+                    "type": "Action.OpenUrl",
+                    "title": "Useful",
+                    "url": "@{first(body('Glance_feedback'))?['url']}"
+                  },
+                  "items": [
+                    {
+                      "type": "TextBlock",
+                      "text": "Useful",
+                      "weight": "Bolder",
+                      "size": "Small",
+                      "horizontalAlignment": "Center"
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "width": "auto",
+                  "style": "attention",
+                  "verticalContentAlignment": "Center",
+                  "selectAction": {
+                    "type": "Action.OpenUrl",
+                    "title": "Not needed",
+                    "url": "@{last(body('Glance_feedback'))?['url']}"
+                  },
+                  "items": [
+                    {
+                      "type": "TextBlock",
+                      "text": "Not needed",
+                      "weight": "Bolder",
+                      "size": "Small",
+                      "horizontalAlignment": "Center"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "Glance_closed_card": {
+        "type": "Compose",
+        "runAfter": {
+          "Glance_card": [
+            "Succeeded"
+          ]
+        },
+        "inputs": {
+          "type": "AdaptiveCard",
+          "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+          "version": "1.4",
+          "msteams": {
+            "width": "Full"
+          },
+          "body": [
+            {
+              "type": "Container",
+              "bleed": true,
+              "style": "good",
+              "items": [
+                {
+                  "type": "TextBlock",
+                  "size": "Small",
+                  "weight": "Bolder",
+                  "text": "RESOLVED \u00b7 No action needed"
+                },
+                {
+                  "type": "TextBlock",
+                  "size": "Medium",
+                  "weight": "Bolder",
+                  "wrap": true,
+                  "text": "@{outputs('Card_input')?['title']}"
+                }
+              ]
+            },
+            {
+              "type": "TextBlock",
+              "wrap": true,
+              "text": "Resolved at @{convertFromUtc(utcNow(), 'Pacific Standard Time', 'ddd h:mm tt')} PT@{if(empty(variables('Row_opened_utc')), '', concat(' after ', if(less(max(div(sub(ticks(utcNow()), ticks(if(empty(variables('Row_opened_utc')), utcNow(), variables('Row_opened_utc')))), 600000000), 0), 60), concat(string(max(div(sub(ticks(utcNow()), ticks(if(empty(variables('Row_opened_utc')), utcNow(), variables('Row_opened_utc')))), 600000000), 0)), ' min'), concat(string(div(max(div(sub(ticks(utcNow()), ticks(if(empty(variables('Row_opened_utc')), utcNow(), variables('Row_opened_utc')))), 600000000), 0), 60)), ' h ', string(mod(max(div(sub(ticks(utcNow()), ticks(if(empty(variables('Row_opened_utc')), utcNow(), variables('Row_opened_utc')))), 600000000), 0), 60)), ' min'))))}.@{if(equals(outputs('Alert_action'), 'closed_unmatched'), ' No matching open alert.', '')}@{if(empty(trim(string(coalesce(triggerBody()?['resolution'], '')))), '', concat(' ', trim(take(string(triggerBody()?['resolution']), 200))))}"
+            }
+          ],
+          "actions": "@body('Glance_closed_actions')"
+        }
+      },
+      "Build_card": {
+        "type": "Compose",
+        "runAfter": {
+          "Glance_closed_card": [
+            "Succeeded"
+          ]
+        },
+        "inputs": "@if(and(outputs('Request_is_valid'), outputs('Alert_flow'), equals(string(coalesce(triggerBody()?['template'], '')), 'glance')), if(contains(createArray('closed', 'closed_unmatched'), outputs('Alert_action')), outputs('Glance_closed_card'), outputs('Glance_card')), outputs('Build_card_v1'))"
+      }
+    },
+    "outputs": {}
+  },
+  "kind": "Stateful"
+}

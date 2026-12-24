@@ -1,0 +1,13 @@
+team,display_name,support_group,hidden
+netops,Network Operations,Network Operations,false
+wan,WAN Engineering,WAN Engineering,false
+wireless,Wireless Engineering,Wireless Engineering,false
+voice_collab,Voice & Collaboration,Unified Comms,false
+endpoint_dex,Endpoint & DEX,Digital Experience,false
+identity_sec,Identity & Security,Security Engineering,false
+iot_network,IoT Networking,IoT Network Operations,false
+platform_obs,Observability Platform,Platform Engineering,true
+data_eng,Data Engineering,Data Engineering,false
+cloud_platform,Cloud Platform,Cloud Platform Engineering,false
+app_support,Application Support,Application Support,false
+integrations,Integrations,Integration Engineering,false
